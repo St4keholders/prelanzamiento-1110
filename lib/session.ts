@@ -5,7 +5,8 @@ import { env } from "@/lib/env";
 
 export const PLAYER_COOKIE = "ahd_session";
 export const ADMIN_COOKIE = "ahd_admin";
-const PLAYER_EXPIRES = new Date("2026-11-30T23:59:59-05:00");
+/** Rolling: each login lasts 60 days (a fixed date expired and broke every login). */
+const PLAYER_TTL_SECONDS = 60 * 24 * 60 * 60;
 const ADMIN_TTL_SECONDS = 12 * 60 * 60;
 
 function key() {
@@ -24,9 +25,9 @@ export async function createPlayerSession(participantId: string): Promise<void> 
   const token = await new SignJWT({ pid: participantId, role: "player" })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime(Math.floor(PLAYER_EXPIRES.getTime() / 1000))
+    .setExpirationTime(`${PLAYER_TTL_SECONDS}s`)
     .sign(key());
-  (await cookies()).set(PLAYER_COOKIE, token, { ...cookieBase(), expires: PLAYER_EXPIRES });
+  (await cookies()).set(PLAYER_COOKIE, token, { ...cookieBase(), maxAge: PLAYER_TTL_SECONDS });
 }
 
 export async function getPlayerId(): Promise<string | null> {
