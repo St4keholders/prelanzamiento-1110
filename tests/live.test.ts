@@ -50,6 +50,8 @@ describe("ahorcadito en vivo", () => {
   it("suma +1 por letra, +5 al completar y rota turnos", () => {
     let d = run(withWords(), { type: "ah-start" });
     expect(d.ahorcadito.turn).toBe(1);
+    expect(d.timer.endsAt).toBeNull(); // el cronómetro no arranca solo
+    d = run(d, { type: "timer", seconds: 10 });
     expect(d.timer.seconds).toBe(10);
     d = run(d, { type: "ah-letter", letter: "i" });
     expect(d.ahorcadito.scores["1"]).toBe(1);
@@ -57,6 +59,7 @@ describe("ahorcadito en vivo", () => {
     d = run(d, { type: "ah-letter", letter: "Z" });
     expect(d.ahorcadito.wrong).toBe(1);
     expect(d.ahorcadito.turn).toBe(3);
+    expect(d.timer.endsAt).toBeNull(); // al pasar de mesa se detiene hasta que el admin lo inicie
     d = run(d, { type: "ah-letter", letter: "V" }, { type: "ah-letter", letter: "A" });
     expect(d.ahorcadito.status).toBe("ganada");
     expect(d.ahorcadito.solvedBy).toBe(4);
@@ -104,7 +107,7 @@ describe("juego de la frente", () => {
     expect(() => run(d, { type: "frente-final" })).toThrow(/Faltan 5/);
     for (let i = 0; i < 5; i++) {
       d = run(d, { type: "frente-start", index: i }, { type: "frente-turn", side: "a" });
-      expect(d.timer.seconds).toBe(15);
+      expect(d.timer.endsAt).toBeNull();
       d = run(d, { type: "frente-win", table: d.frente.duels[i].a });
     }
     d = run(d, { type: "frente-final" });
@@ -114,6 +117,17 @@ describe("juego de la frente", () => {
     expect(d.frente.final.places).toHaveLength(1);
     const view = screenView({ ...d, screen: "frente" });
     expect(JSON.stringify(view)).not.toContain("PALABRA");
+  });
+
+  it("se equivocó: pasa el turno a la otra mesa sin arrancar el tiempo", () => {
+    let d = run(withWords(), { type: "frente-sortear" }, { type: "frente-start", index: 0 }, { type: "frente-turn", side: "a" });
+    d = run(d, { type: "timer", seconds: 15 }, { type: "frente-miss" });
+    expect(d.frente.duels[0].turn).toBe("b");
+    expect(d.frente.duels[0].cluesB).toBe(1);
+    expect(d.timer.endsAt).toBeNull();
+    d = run(d, { type: "frente-miss" });
+    expect(d.frente.duels[0].turn).toBe("a");
+    expect(d.frente.duels[0].cluesA).toBe(2);
   });
 
   it("cambiar palabra reinicia las pistas del duelo", () => {

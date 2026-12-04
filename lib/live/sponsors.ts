@@ -13,7 +13,7 @@ export interface Sponsor {
 /** Cada dinámica tiene su patrocinador; su logo debe verse siempre en pantalla. */
 export const SPONSORS: Record<WordMode, Sponsor> = {
   frente: { name: "Declarando Renta 210", logo: "/sponsors/dr210.png", width: 740, height: 740, background: "#FFFFFF" },
-  ahorcadito: { name: "Alegra", logo: null, width: 1000, height: 333, background: "#1F1F1F" },
+  ahorcadito: { name: "Alegra", logo: "/sponsors/alegra.png", width: 348, height: 99, background: "#FFFFFF" },
   duelo: { name: "Editorial Nueva Legislación", logo: "/sponsors/nueva-legislacion.png", width: 999, height: 507, background: "#FFFFFF" },
   tingo: { name: "Kontalid", logo: "/sponsors/kontalid.png", width: 1046, height: 649, background: "#FFFFFF" },
 };
