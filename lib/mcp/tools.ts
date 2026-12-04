@@ -331,8 +331,9 @@ export function registerTools(server: McpServer) {
       title: "Jugada del evento en vivo",
       description: [
         "Ejecuta cualquier jugada del panel Evento. 'accion' lleva un campo 'type':",
+        "El cronómetro nunca arranca solo: inícialo con timer {seconds} (frente 15, ahorcadito 10, duelo 5, final 300).",
         "General: timer {seconds}, timer-stop, undo, reset {mode} (borra resultados del juego: confirma antes), reset-all (todo el evento en cero, incluidas las listas; se devuelve con undo; confirma antes), word-used {mode,id,used}.",
-        "Frente: frente-sortear, frente-start {index}, frente-turn {side:'a'|'b'} (15 s), frente-word {table?} (cambiar palabra), frente-win {table}, frente-cancel, frente-unwin {index}, frente-slot {index,side,table} (cambiar mesa a mano), frente-final, frente-duelos, frente-place {table}, frente-unplace.",
+        "Frente: frente-sortear, frente-start {index}, frente-turn {side:'a'|'b'} (da el turno), frente-miss (se equivocó: pasa a la otra mesa), frente-word {table?} (cambiar palabra), frente-win {table}, frente-cancel, frente-unwin {index}, frente-slot {index,side,table} (cambiar mesa a mano), frente-final, frente-duelos, frente-place {table}, frente-unplace.",
         "Ahorcadito: ah-start {index?}, ah-letter {letter}, ah-guess {correct}, ah-pass, ah-score {table,delta}.",
         "Duelo: duelo-sortear, duelo-start {index}, duelo-question, duelo-win {table}, duelo-cancel, duelo-unwin {index}, duelo-slot {index,side,table}, duelo-resortear (re-sortea la ronda actual), duelo-score {table,delta}.",
         "Tingo: tingo-word.",

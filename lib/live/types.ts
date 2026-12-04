@@ -115,6 +115,7 @@ export type LiveAction =
   | { type: "frente-sortear" }
   | { type: "frente-start"; index: number }
   | { type: "frente-turn"; side: "a" | "b" }
+  | { type: "frente-miss" }
   | { type: "frente-word"; table?: number }
   | { type: "frente-win"; table: number }
   | { type: "frente-cancel" }

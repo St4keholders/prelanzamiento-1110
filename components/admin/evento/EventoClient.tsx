@@ -6,9 +6,11 @@ import { Keyboard } from "@/components/Keyboard";
 import { TableFlag, formatClock, tableLabel, useCountdown } from "@/components/live/shared";
 import {
   AH_MAX_WRONG,
+  AH_TURN_SECONDS,
   DUELO_ANSWER_SECONDS,
   DUELO_ROUNDS,
   FRENTE_FINAL_SECONDS,
+  FRENTE_TURN_SECONDS,
   FRENTE_MAX_CLUES,
   formatWordList,
   isGoldDuel,
@@ -381,8 +383,12 @@ function FrentePanel({ data, act, busy }: PanelProps) {
                     Pistas: {clues} de {FRENTE_MAX_CLUES}
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    <button className={cta} disabled={busy} onClick={() => act({ type: "frente-turn", side })}>
-                      ▶ Turno (15 s)
+                    <button
+                      className={btn}
+                      disabled={busy || cur.turn === side}
+                      onClick={() => act({ type: "frente-turn", side })}
+                    >
+                      {cur.turn === side ? "Tiene el turno" : "Darle el turno"}
                     </button>
                     <button
                       className={primary}
@@ -395,6 +401,21 @@ function FrentePanel({ data, act, busy }: PanelProps) {
                 </div>
               );
             })}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-bg p-3">
+            <button
+              className={cta}
+              disabled={busy || cur.turn === null}
+              onClick={() => act({ type: "timer", seconds: FRENTE_TURN_SECONDS })}
+            >
+              ▶ Iniciar {FRENTE_TURN_SECONDS} s
+            </button>
+            <button className={danger} disabled={busy || cur.turn === null || cur.b === null} onClick={() => act({ type: "frente-miss" })}>
+              ✗ Se equivocó · pasa a Mesa {cur.turn === "a" ? cur.b : cur.a}
+            </button>
+            <span className="text-xs text-muted">
+              {cur.turn === null ? "Dale el turno a la mesa que empieza (cara o sello)." : "El tiempo solo corre cuando lo inicias."}
+            </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button className={btn} disabled={busy} onClick={() => act({ type: "frente-word" })}>
@@ -525,10 +546,18 @@ function AhorcaditoPanel({ data, act, busy }: PanelProps) {
 
             {playing && ah.turn !== null ? (
               <div className="space-y-3 rounded-2xl border-2 border-cta bg-warm p-3">
-                <p className="text-sm">
-                  Turno de <TableName table={ah.turn} />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm">
+                    Turno de <TableName table={ah.turn} />
+                  </p>
+                  <button className={cta} disabled={busy} onClick={() => act({ type: "timer", seconds: AH_TURN_SECONDS })}>
+                    ▶ Iniciar {AH_TURN_SECONDS} s
+                  </button>
+                </div>
+                <p className="text-xs font-bold text-muted">
+                  El tiempo solo corre cuando lo inicias. La mesa dice una letra (tócala o escríbela con el teclado); al
+                  marcarla, el turno pasa a la siguiente mesa con el tiempo detenido.
                 </p>
-                <p className="text-xs font-bold text-muted">La mesa dice una letra (tócala o escríbela con el teclado):</p>
                 <Keyboard
                   correctLetters={correct}
                   wrongLetters={wrong}
@@ -543,7 +572,7 @@ function AhorcaditoPanel({ data, act, busy }: PanelProps) {
                     Arriesgó y falló
                   </button>
                   <button className={btn} disabled={busy} onClick={() => act({ type: "ah-pass" })}>
-                    Se acabó el tiempo (pasa el turno)
+                    Se acabó el tiempo · pasa a la siguiente
                   </button>
                 </div>
               </div>
@@ -615,7 +644,7 @@ function DueloPanel({ data, act, busy }: PanelProps) {
               {q ? "Nadie acertó: otra pregunta" : "Mostrar pregunta"}
             </button>
             <button className={btn} disabled={busy || !q} onClick={() => act({ type: "timer", seconds: DUELO_ANSWER_SECONDS })}>
-              ⏱ 5 s para responder
+              ▶ Iniciar 5 s para responder
             </button>
             <button className={btn} disabled={busy} onClick={() => act({ type: "duelo-cancel" })}>
               ✕ Cancelar duelo (volver a la lista)

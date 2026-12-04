@@ -16,6 +16,7 @@ export const liveActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("frente-sortear") }),
   z.object({ type: z.literal("frente-start"), index: z.number().int().min(0).max(50) }),
   z.object({ type: z.literal("frente-turn"), side: z.enum(["a", "b"]) }),
+  z.object({ type: z.literal("frente-miss") }),
   z.object({ type: z.literal("frente-word"), table: table.optional() }),
   z.object({ type: z.literal("frente-win"), table }),
   z.object({ type: z.literal("frente-cancel") }),
