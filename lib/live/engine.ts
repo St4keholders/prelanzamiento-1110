@@ -144,6 +144,12 @@ export function applyLive(data: LiveData, action: LiveAction, ctx: LiveCtx): Liv
     if (!prev) throw new LiveError("No hay nada para deshacer.");
     return { ...structuredClone(prev), undo: data.undo.slice(0, -1) };
   }
+  if (action.type === "reset-all") {
+    // Todo en cero, pero se guarda el estado anterior para poder devolverlo con Deshacer.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { undo, ...fresh } = initialLive();
+    return { ...fresh, undo: [snapshot(data)] };
+  }
   const before = snapshot(data);
   const next = snapshot(data);
   reduce(next, action, ctx);
@@ -153,7 +159,7 @@ export function applyLive(data: LiveData, action: LiveAction, ctx: LiveCtx): Liv
   return { ...next, undo };
 }
 
-function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" }>, ctx: LiveCtx): void {
+function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" | "reset-all" }>, ctx: LiveCtx): void {
   switch (action.type) {
     case "screen":
       s.screen = action.mode;
@@ -263,6 +269,24 @@ function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" }>, ctx:
       stop(s);
       return;
     }
+    case "frente-cancel": {
+      const duel = currentFrente(s);
+      duel.turn = null;
+      s.frente.current = null;
+      stop(s);
+      return;
+    }
+    case "frente-unwin": {
+      if (s.frente.phase === "final") throw new LiveError("Vuelve a los duelos para quitar un ganador.");
+      const duel = s.frente.duels[action.index];
+      if (!duel) throw new LiveError("Ese duelo no existe.");
+      if (duel.b === null) throw new LiveError("Esa mesa pasa directo.");
+      duel.winner = null;
+      return;
+    }
+    case "frente-slot":
+      setSlot(s.frente.duels, action.index, action.side, action.table, s.frente.current);
+      return;
     case "frente-final": {
       const pending = s.frente.duels.filter((d) => d.winner === null).length;
       if (s.frente.duels.length === 0) throw new LiveError("Primero sortea y juega los duelos.");
@@ -402,6 +426,40 @@ function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" }>, ctx:
       stop(s);
       return;
     }
+    case "duelo-cancel": {
+      if (s.duelo.current === null) throw new LiveError("No hay duelo en curso.");
+      s.duelo.current = null;
+      s.duelo.questionId = null;
+      stop(s);
+      return;
+    }
+    case "duelo-unwin": {
+      const pair = s.duelo.pairs[action.index];
+      if (!pair || pair.winner === null) throw new LiveError("Ese duelo no tiene ganador.");
+      const k = String(pair.winner);
+      s.duelo.wins[k] = Math.max(0, (s.duelo.wins[k] ?? 0) - 1);
+      pair.winner = null;
+      return;
+    }
+    case "duelo-slot":
+      setSlot(s.duelo.pairs, action.index, action.side, action.table, s.duelo.current);
+      return;
+    case "duelo-resortear": {
+      const d = s.duelo;
+      if (d.round === 0) throw new LiveError("Primero sortea la ronda 1.");
+      // Los duelos ya ganados de esta ronda se descuentan antes de volver a sortear.
+      for (const p of d.pairs) {
+        if (p.winner !== null && p.b !== null) {
+          const k = String(p.winner);
+          d.wins[k] = Math.max(0, (d.wins[k] ?? 0) - 1);
+        }
+      }
+      d.pairs = pairUp(ctx.random).map(({ a, b }) => ({ a, b, winner: null }));
+      d.current = null;
+      d.questionId = null;
+      stop(s);
+      return;
+    }
     case "duelo-score": {
       checkTable(action.table);
       const k = String(action.table);
@@ -414,6 +472,39 @@ function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" }>, ctx:
       s.tingo.wordId = takeWord(s.words.tingo, "palabras del Tingo").id;
       return;
   }
+}
+
+/**
+ * Cambia a mano la mesa de un lado de un duelo. Si esa mesa ya estaba en otro duelo,
+ * se intercambian para que ninguna quede repetida ni por fuera.
+ */
+function setSlot(
+  pairs: { a: number; b: number | null; winner: number | null }[],
+  index: number,
+  side: "a" | "b",
+  table: number,
+  current: number | null,
+) {
+  checkTable(table);
+  const pair = pairs[index];
+  if (!pair) throw new LiveError("Ese duelo no existe.");
+  const locked = (i: number) => pairs[i].winner !== null || i === current;
+  if (locked(index)) throw new LiveError("Ese duelo ya empezó o tiene ganador: cancélalo o quítale el ganador primero.");
+  const old = pair[side];
+  if (old === table) return;
+  const otherIndex = pairs.findIndex((p) => p.a === table || p.b === table);
+  if (otherIndex >= 0) {
+    if (otherIndex !== index && locked(otherIndex)) {
+      throw new LiveError(`La mesa ${table} está en un duelo que ya empezó o tiene ganador.`);
+    }
+    const other = pairs[otherIndex];
+    if (other.a === table && old === null) throw new LiveError("Cambia primero el otro lado del duelo.");
+    if (other.a === table) other.a = old as number;
+    else other.b = old;
+  }
+  pair[side] = table;
+  // Una mesa que pasaba directo deja de tener ganador automático.
+  for (const p of pairs) if (p.b === null) p.winner = p.a;
 }
 
 function resetMode(s: LiveCore, mode: WordMode) {

@@ -25,6 +25,7 @@ import {
   type WordItem,
   type WordMode,
 } from "@/lib/live/types";
+import { TABLES } from "@/lib/teams-catalog";
 import { buildMask, classifyGuesses } from "@/lib/word";
 
 const POLL_MS = 2000;
@@ -148,6 +149,18 @@ export function EventoClient({ initial, initialError }: { initial: LiveData | nu
             <button className={btn} disabled={busy || data.undo.length === 0} onClick={() => act({ type: "undo" })}>
               ↶ Deshacer
             </button>
+            <button
+              className={danger}
+              disabled={busy}
+              onClick={() =>
+                act(
+                  { type: "reset-all" },
+                  "¿Reiniciar TODO el evento? Se borran las listas, duelos y puntajes de los 4 juegos y la pantalla vuelve a espera. Si te equivocas, lo devuelves con Deshacer.",
+                )
+              }
+            >
+              Reiniciar todo
+            </button>
             <a className={primary} href="/pantalla" target="_blank" rel="noopener">
               Abrir pantalla ↗
             </a>
@@ -265,6 +278,29 @@ function TableName({ table }: { table: number | null }) {
   );
 }
 
+/** Cambia a mano la mesa de un lado del duelo (si ya estaba en otro duelo, se intercambian). */
+function SlotPicker({ value, disabled, onPick }: { value: number | null; disabled: boolean; onPick: (table: number) => void }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {value !== null && <TableFlag table={value} size={26} />}
+      <select
+        value={value ?? ""}
+        disabled={disabled}
+        onChange={(e) => onPick(Number(e.target.value))}
+        className="rounded-lg border border-line bg-white px-2 py-1 text-sm font-bold text-ink"
+        aria-label="Cambiar mesa"
+      >
+        {value === null && <option value="">Pasa directo</option>}
+        {TABLES.map((t) => (
+          <option key={t.number} value={t.number}>
+            Mesa {t.number} · {t.name}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Juego de la frente
 // ---------------------------------------------------------------------------
@@ -364,6 +400,9 @@ function FrentePanel({ data, act, busy }: PanelProps) {
             <button className={btn} disabled={busy} onClick={() => act({ type: "frente-word" })}>
               Cambiar palabra
             </button>
+            <button className={btn} disabled={busy} onClick={() => act({ type: "frente-cancel" })}>
+              ✕ Cancelar duelo (volver a la lista)
+            </button>
             {cur.cluesA >= FRENTE_MAX_CLUES && cur.cluesB >= FRENTE_MAX_CLUES && (
               <span className="text-xs font-bold text-danger">Nadie adivinó en 5 pistas: cambia la palabra.</span>
             )}
@@ -387,7 +426,11 @@ function FrentePanel({ data, act, busy }: PanelProps) {
             🎲 {f.duels.length ? "Sortear de nuevo" : "Sortear duelos"}
           </button>
         </div>
-        {f.duels.length === 0 && <p className="text-sm text-muted">Sortea para armar los 5 duelos.</p>}
+        {f.duels.length === 0 ? (
+          <p className="text-sm text-muted">Sortea para armar los 5 duelos.</p>
+        ) : (
+          <p className="text-xs text-muted">Puedes cambiar las mesas de cualquier duelo que no haya empezado: si escoges una que está en otro duelo, se intercambian.</p>
+        )}
         <ol className="space-y-2">
           {f.duels.map((d, i) => (
             <li
@@ -396,11 +439,26 @@ function FrentePanel({ data, act, busy }: PanelProps) {
             >
               <span className="w-16 font-display text-xs font-extrabold uppercase text-muted">Duelo {i + 1}</span>
               <span className="flex flex-1 flex-wrap items-center gap-2 text-sm">
-                <TableName table={d.a} /> <b className="text-cta">vs</b> <TableName table={d.b} />
+                {d.winner === null && f.current !== i ? (
+                  <>
+                    <SlotPicker value={d.a} disabled={busy} onPick={(table) => act({ type: "frente-slot", index: i, side: "a", table })} />
+                    <b className="text-cta">vs</b>
+                    <SlotPicker value={d.b} disabled={busy} onPick={(table) => act({ type: "frente-slot", index: i, side: "b", table })} />
+                  </>
+                ) : (
+                  <>
+                    <TableName table={d.a} /> <b className="text-cta">vs</b> <TableName table={d.b} />
+                  </>
+                )}
               </span>
               {d.winner !== null ? (
-                <span className="rounded-xl bg-sage px-3 py-1.5 text-xs font-bold text-primary">
-                  Ganó Mesa {d.winner}
+                <span className="flex items-center gap-2">
+                  <span className="rounded-xl bg-sage px-3 py-1.5 text-xs font-bold text-primary">Ganó Mesa {d.winner}</span>
+                  {d.b !== null && (
+                    <button className={btn} disabled={busy} onClick={() => act({ type: "frente-unwin", index: i })}>
+                      Quitar ganador
+                    </button>
+                  )}
                 </span>
               ) : f.current === i ? (
                 <span className="text-xs font-bold text-cta">En juego</span>
@@ -559,6 +617,9 @@ function DueloPanel({ data, act, busy }: PanelProps) {
             <button className={btn} disabled={busy || !q} onClick={() => act({ type: "timer", seconds: DUELO_ANSWER_SECONDS })}>
               ⏱ 5 s para responder
             </button>
+            <button className={btn} disabled={busy} onClick={() => act({ type: "duelo-cancel" })}>
+              ✕ Cancelar duelo (volver a la lista)
+            </button>
           </div>
           <div className="flex flex-wrap gap-2">
             {[pair.a, pair.b].map((t) =>
@@ -594,6 +655,20 @@ function DueloPanel({ data, act, busy }: PanelProps) {
           >
             🎲 Sortear ronda {d.round + 1}
           </button>
+          {d.round > 0 && (
+            <button
+              className={btn}
+              disabled={busy || d.current !== null}
+              onClick={() =>
+                act(
+                  { type: "duelo-resortear" },
+                  `¿Sortear de nuevo la ronda ${d.round}? Se borran sus ganadores y se les descuentan los duelos.`,
+                )
+              }
+            >
+              🎲 Sortear de nuevo la ronda {d.round}
+            </button>
+          )}
         </div>
         {d.pairs.length === 0 && <p className="text-sm text-muted">Sortea la ronda 1 para armar los 5 duelos.</p>}
         <ol className="space-y-2">
@@ -604,10 +679,25 @@ function DueloPanel({ data, act, busy }: PanelProps) {
             >
               <span className="w-16 font-display text-xs font-extrabold uppercase text-muted">Duelo {i + 1}</span>
               <span className="flex flex-1 flex-wrap items-center gap-2 text-sm">
-                <TableName table={p.a} /> <b className="text-cta">vs</b> <TableName table={p.b} />
+                {p.winner === null && d.current !== i ? (
+                  <>
+                    <SlotPicker value={p.a} disabled={busy} onPick={(table) => act({ type: "duelo-slot", index: i, side: "a", table })} />
+                    <b className="text-cta">vs</b>
+                    <SlotPicker value={p.b} disabled={busy} onPick={(table) => act({ type: "duelo-slot", index: i, side: "b", table })} />
+                  </>
+                ) : (
+                  <>
+                    <TableName table={p.a} /> <b className="text-cta">vs</b> <TableName table={p.b} />
+                  </>
+                )}
               </span>
               {p.winner !== null ? (
-                <span className="rounded-xl bg-sage px-3 py-1.5 text-xs font-bold text-primary">Ganó Mesa {p.winner}</span>
+                <span className="flex items-center gap-2">
+                  <span className="rounded-xl bg-sage px-3 py-1.5 text-xs font-bold text-primary">Ganó Mesa {p.winner}</span>
+                  <button className={btn} disabled={busy} onClick={() => act({ type: "duelo-unwin", index: i })}>
+                    Quitar ganador
+                  </button>
+                </span>
               ) : d.current === i ? (
                 <span className="text-xs font-bold text-cta">En juego</span>
               ) : p.b !== null ? (
@@ -716,7 +806,9 @@ const LIST_HELP: Record<WordMode, { title: string; help: string; placeholder: st
 };
 
 function WordList({ mode, words, act, busy }: { mode: WordMode; words: WordItem[]; act: Act; busy: boolean }) {
-  const [editing, setEditing] = useState(words.length === 0);
+  const [editing, setEditing] = useState(false);
+  // Sin palabras se abre el editor solo; si llegan desde otro lado (otro admin, MCP, deshacer) se muestra la lista.
+  const showEditor = editing || words.length === 0;
   const [text, setText] = useState(() => formatWordList(words));
   const [errors, setErrors] = useState<string[]>([]);
   const info = LIST_HELP[mode];
@@ -737,7 +829,7 @@ function WordList({ mode, words, act, busy }: { mode: WordMode; words: WordItem[
           {used} de {words.length} usadas
         </span>
       </div>
-      {editing ? (
+      {showEditor ? (
         <>
           <p className="text-xs text-muted">{info.help}</p>
           <textarea
