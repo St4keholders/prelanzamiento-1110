@@ -4,6 +4,7 @@ import {
   acceptInvite,
   declineInvite,
   getMesaState,
+  joinStaff,
   leaveTeam,
   saveContact,
   setSquirrel,
@@ -17,6 +18,8 @@ import {
   teamMoveSchema,
   teamSeatSchema,
   teamSquirrelSchema,
+  teamStaffMoveSchema,
+  teamStaffSeatSchema,
   teamUpdateSchema,
 } from "@/lib/validation";
 import type { z } from "zod";
@@ -41,6 +44,19 @@ const ACTIONS: Record<string, Handler> = {
     const d = parse(teamMoveSchema, body);
     if (d instanceof Response) return d;
     await takeSeat(pid, d.tableNumber, null);
+  },
+  /** Entra a la mesa del equipo 1110 con su enlace. */
+  async "staff-seat"(pid, body) {
+    const d = parse(teamStaffSeatSchema, body);
+    if (d instanceof Response) return d;
+    await saveContact(pid, d);
+    await joinStaff(pid, d.code, d.squirrel);
+  },
+  /** Ya estaba en otra mesa: se pasa a la del equipo 1110 con su ardilla. */
+  async "staff-move"(pid, body) {
+    const d = parse(teamStaffMoveSchema, body);
+    if (d instanceof Response) return d;
+    await joinStaff(pid, d.code, null);
   },
   async accept(pid, body) {
     const d = parse(teamAcceptSchema, body);

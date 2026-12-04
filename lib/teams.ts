@@ -298,6 +298,17 @@ export async function takeSeat(pid: string, tableNumber: number, squirrel: strin
   fail(error);
 }
 
+/** Mesa del equipo 1110: solo se entra con su código (el enlace que comparten los admins). */
+export async function joinStaff(pid: string, code: string, squirrel: string | null): Promise<void> {
+  const { error } = await db().rpc("team_join_staff", {
+    p_participant: pid,
+    p_code: code,
+    p_squirrel: squirrel,
+    p_now: sqlNow(),
+  });
+  fail(error);
+}
+
 export async function acceptInvite(pid: string, squirrel: string): Promise<void> {
   const { error } = await db().rpc("team_accept_invite", {
     p_participant: pid,

@@ -167,6 +167,14 @@ export const teamSeatSchema = z.object({
   ...contactFields,
   squirrel: squirrelSchema,
 });
+const joinCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9]{4,12}$/, { message: "Enlace de mesa no válido." });
+/** Entrar a la mesa del equipo 1110 con su enlace (/m/CÓDIGO). */
+export const teamStaffSeatSchema = z.object({ code: joinCodeSchema, ...contactFields, squirrel: squirrelSchema });
+export const teamStaffMoveSchema = z.object({ code: joinCodeSchema });
 /** Cambiarse de mesa: conserva sus datos y su ardilla. */
 export const teamMoveSchema = z.object({ tableNumber: tableNumberSchema });
 export const teamUpdateSchema = z.object({ motto: teamFields.motto });

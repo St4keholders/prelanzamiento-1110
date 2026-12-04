@@ -47,13 +47,13 @@ async function Content({ params }: { params: Promise<{ code: string }> }) {
           <Link href="/mesa" className="text-sm font-bold text-primary underline">Ver mi mesa</Link>
         </Card>
       );
-    } else if (!event.reservationsOpen) {
+    } else if (!event.reservationsOpen && !team.staff) {
       action = (
         <Card tone="warm">
           <p className="text-sm font-semibold text-ink">Las reservas de mesa están cerradas.</p>
         </Card>
       );
-    } else if (seatsLeft <= 0 || team.staff) {
+    } else if (seatsLeft <= 0) {
       action = (
         <Card tone="warm">
           <p className="text-sm font-semibold text-ink">Esta mesa ya está llena.</p>
@@ -66,11 +66,24 @@ async function Content({ params }: { params: Promise<{ code: string }> }) {
           <p className="text-sm font-semibold text-ink">
             Ahora estás en la mesa {mesa.team.tableNumber} ({mesa.team.name}). ¿Te cambias a esta?
           </p>
-          <JoinClient tableNumber={team.tableNumber} color={colorHex(team.color)} me={mesa.me} moving />
+          <JoinClient
+            tableNumber={team.tableNumber}
+            color={colorHex(team.color)}
+            me={mesa.me}
+            moving
+            staffCode={team.staff ? code : undefined}
+          />
         </Card>
       );
     } else if (mesa) {
-      action = <JoinClient tableNumber={team.tableNumber} color={colorHex(team.color)} me={mesa.me} />;
+      action = (
+        <JoinClient
+          tableNumber={team.tableNumber}
+          color={colorHex(team.color)}
+          me={mesa.me}
+          staffCode={team.staff ? code : undefined}
+        />
+      );
     } else {
       action = (
         <Card tone="warm">

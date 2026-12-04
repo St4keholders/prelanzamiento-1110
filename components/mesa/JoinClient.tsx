@@ -17,11 +17,14 @@ export function JoinClient({
   color,
   me,
   moving = false,
+  staffCode,
 }: {
   tableNumber: number;
   color: string;
   me: MyContact;
   moving?: boolean;
+  /** Mesa del equipo 1110: se entra con el código del enlace, no con el número de mesa. */
+  staffCode?: string;
 }) {
   const router = useRouter();
   const [squirrel, setSquirrel] = useState(DEFAULT_LOOK);
@@ -35,10 +38,12 @@ export function JoinClient({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/teams/${moving ? "move" : "seat"}`, {
+      const action = staffCode ? (moving ? "staff-move" : "staff-seat") : moving ? "move" : "seat";
+      const target = staffCode ? { code: staffCode } : { tableNumber };
+      const res = await fetch(`/api/teams/${action}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(moving ? { tableNumber } : { ...contact, tableNumber, squirrel }),
+        body: JSON.stringify(moving ? target : { ...contact, ...target, squirrel }),
       });
       const data = await res.json();
       if (!res.ok) {
