@@ -63,7 +63,7 @@ export interface AhorcaditoState {
   wrong: number;
   status: "jugando" | "ganada" | "perdida" | null;
   turn: number | null;
-  /** Mesa que empieza la próxima palabra. */
+  /** Mesa sugerida para el siguiente turno (la que sigue en orden); el admin decide. */
   nextStarter: number;
   solvedBy: number | null;
   scores: Record<string, number>;
@@ -129,6 +129,7 @@ export type LiveAction =
   | { type: "ah-letter"; letter: string }
   | { type: "ah-guess"; correct: boolean }
   | { type: "ah-pass" }
+  | { type: "ah-turn"; table: number }
   | { type: "ah-score"; table: number; delta: number }
   | { type: "duelo-sortear" }
   | { type: "duelo-start"; index: number }

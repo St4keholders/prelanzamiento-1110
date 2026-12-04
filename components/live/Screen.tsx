@@ -425,6 +425,11 @@ function Ahorcadito({ view, seconds }: { view: Extract<ScreenView, { mode: "ahor
               </div>
               <Clock seconds={seconds} />
             </>
+          ) : view.status === "jugando" ? (
+            <div className="flex-1">
+              {view.lastEvent && <p className="text-[1.4vw] font-semibold text-muted">{view.lastEvent}</p>}
+              <p className="font-display text-[2.4vw] font-extrabold text-cta">¿Qué mesa sigue?</p>
+            </div>
           ) : (
             <p className="flex-1 font-display text-[2vw] font-bold text-muted">{view.lastEvent ?? "En un momento empezamos"}</p>
           )}

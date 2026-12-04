@@ -544,49 +544,89 @@ function AhorcaditoPanel({ data, act, busy }: PanelProps) {
               {ah.lastEvent && <span className="ml-3 text-muted">· {ah.lastEvent}</span>}
             </p>
 
-            {playing && ah.turn !== null ? (
+            {playing ? (
               <div className="space-y-3 rounded-2xl border-2 border-cta bg-warm p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm">
-                    Turno de <TableName table={ah.turn} />
+                <div>
+                  <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-cta">
+                    {ah.turn === null ? "¿Qué mesa sigue? Tócala" : "Mesa con el turno (tócala otra para cambiar)"}
                   </p>
-                  <button className={cta} disabled={busy} onClick={() => act({ type: "timer", seconds: AH_TURN_SECONDS })}>
-                    ▶ Iniciar {AH_TURN_SECONDS} s
-                  </button>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {TABLES.map((t) => {
+                      const active = ah.turn === t.number;
+                      const suggested = ah.turn === null && ah.nextStarter === t.number && ah.played.length > 0;
+                      return (
+                        <button
+                          key={t.number}
+                          disabled={busy || active}
+                          onClick={() => act({ type: "ah-turn", table: t.number })}
+                          className={`flex items-center gap-1.5 rounded-xl border-2 px-2 py-1.5 text-left text-xs font-bold transition ${
+                            active
+                              ? "border-cta bg-cta text-white"
+                              : suggested
+                                ? "border-dashed border-cta bg-white text-ink"
+                                : "border-line bg-white text-ink hover:border-cta"
+                          }`}
+                          title={suggested ? "Sigue en orden" : undefined}
+                        >
+                          <TableFlag table={t.number} size={20} />
+                          <span className="min-w-0 truncate">
+                            {t.number}. {t.name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <p className="text-xs font-bold text-muted">
-                  El tiempo solo corre cuando lo inicias. La mesa dice una letra (tócala o escríbela con el teclado); al
-                  marcarla, el turno pasa a la siguiente mesa con el tiempo detenido.
-                </p>
-                <Keyboard
-                  correctLetters={correct}
-                  wrongLetters={wrong}
-                  disabled={busy}
-                  onSelect={(letter) => act({ type: "ah-letter", letter })}
-                />
-                <div className="flex flex-wrap gap-2">
-                  <button className={primary} disabled={busy} onClick={() => act({ type: "ah-guess", correct: true })}>
-                    Arriesgó y acertó (+5)
-                  </button>
-                  <button className={danger} disabled={busy} onClick={() => act({ type: "ah-guess", correct: false })}>
-                    Arriesgó y falló
-                  </button>
-                  <button className={btn} disabled={busy} onClick={() => act({ type: "ah-pass" })}>
-                    Se acabó el tiempo · pasa a la siguiente
-                  </button>
-                </div>
+
+                {ah.turn !== null ? (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm">
+                        Turno de <TableName table={ah.turn} />
+                      </p>
+                      <button className={cta} disabled={busy} onClick={() => act({ type: "timer", seconds: AH_TURN_SECONDS })}>
+                        ▶ Iniciar {AH_TURN_SECONDS} s
+                      </button>
+                    </div>
+                    <p className="text-xs font-bold text-muted">
+                      El tiempo solo corre cuando lo inicias. Si la letra está, la misma mesa sigue; si no está, el turno queda
+                      libre y escoges qué mesa sigue.
+                    </p>
+                    <Keyboard
+                      correctLetters={correct}
+                      wrongLetters={wrong}
+                      disabled={busy}
+                      onSelect={(letter) => act({ type: "ah-letter", letter })}
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <button className={primary} disabled={busy} onClick={() => act({ type: "ah-guess", correct: true })}>
+                        Arriesgó y acertó (+5)
+                      </button>
+                      <button className={danger} disabled={busy} onClick={() => act({ type: "ah-guess", correct: false })}>
+                        Arriesgó y falló
+                      </button>
+                      <button className={btn} disabled={busy} onClick={() => act({ type: "ah-pass" })}>
+                        Se acabó el tiempo (sin fallo)
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm font-bold text-ink">
+                    {ah.played.length > 0 && ah.lastEvent ? `${ah.lastEvent}. ` : ""}Escoge arriba la mesa que juega.
+                  </p>
+                )}
               </div>
             ) : (
               <p className={`rounded-2xl px-4 py-3 text-sm font-bold ${ah.status === "ganada" ? "bg-sage text-primary" : "bg-danger/10 text-danger"}`}>
-                {ah.status === "ganada" ? `Ganó ${tableLabel(ah.solvedBy)}.` : "Nadie ganó esta palabra."} La próxima la empieza la
-                mesa {ah.nextStarter}.
+                {ah.status === "ganada" ? `Ganó ${tableLabel(ah.solvedBy)}.` : "Nadie ganó esta palabra."} En la siguiente palabra
+                escoges qué mesa empieza.
               </p>
             )}
           </>
         ) : (
           <p className="text-sm text-muted">
-            Carga las 8 palabras a la derecha. Turnos fijos de la mesa 1 a la 10, 10 s por turno. Letra que está: +1. Palabra
-            correcta: +5.
+            Carga las palabras a la derecha. Tú escoges qué mesa juega; si acierta la letra sigue la misma, si falla escoges
+            la siguiente. 10 s por turno (los inicias tú). Letra que está: +1. Palabra correcta: +5.
           </p>
         )}
         {remaining === 0 && words.length > 0 && !playing && (

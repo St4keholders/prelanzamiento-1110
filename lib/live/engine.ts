@@ -345,9 +345,17 @@ function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" | "reset
       ah.guessed = [];
       ah.wrong = 0;
       ah.status = "jugando";
-      ah.turn = ah.nextStarter;
+      ah.turn = null; // El admin escoge qué mesa empieza.
       ah.solvedBy = null;
-      ah.lastEvent = `Empieza la mesa ${ah.turn}`;
+      ah.lastEvent = null;
+      stop(s);
+      return;
+    }
+    case "ah-turn": {
+      const ah = s.ahorcadito;
+      checkTable(action.table);
+      if (ah.status !== "jugando") throw new LiveError("Primero empieza una palabra.");
+      ah.turn = action.table;
       stop(s); // El cronómetro lo inicia el admin cuando la mesa está lista.
       return;
     }
@@ -363,8 +371,9 @@ function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" | "reset
           ah.scores[table] += AH_WORD_POINTS;
           endAh(s, "ganada", table, `Mesa ${table}: la ${letter} completa la palabra · +${AH_LETTER_POINTS + AH_WORD_POINTS}`);
         } else {
+          // Acertó: la misma mesa sigue jugando.
           ah.lastEvent = `Mesa ${table}: la ${letter} está · +${AH_LETTER_POINTS}`;
-          nextAhTurn(s, table);
+          stop(s);
         }
       } else {
         missAh(s, table, `Mesa ${table}: la ${letter} no está`);
@@ -385,7 +394,7 @@ function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" | "reset
     case "ah-pass": {
       const { table } = playingAh(s);
       s.ahorcadito.lastEvent = `Mesa ${table}: se acabó el tiempo`;
-      nextAhTurn(s, table);
+      releaseAhTurn(s, table);
       return;
     }
     case "ah-score": {
@@ -535,13 +544,15 @@ function currentFrente(s: LiveCore) {
 function playingAh(s: LiveCore) {
   const ah = s.ahorcadito;
   const word = ah.current === null ? undefined : s.words.ahorcadito[ah.current];
-  if (ah.status !== "jugando" || !word || ah.turn === null) throw new LiveError("No hay una palabra en juego.");
+  if (ah.status !== "jugando" || !word) throw new LiveError("No hay una palabra en juego.");
+  if (ah.turn === null) throw new LiveError("Escoge primero qué mesa tiene el turno.");
   return { ah, word, table: ah.turn };
 }
 
-/** Pasa el turno a la mesa siguiente; el cronómetro queda detenido hasta que el admin lo inicie. */
-function nextAhTurn(s: LiveCore, table: number) {
-  s.ahorcadito.turn = tableAfter(table);
+/** Suelta el turno: el admin escoge qué mesa sigue (se sugiere la siguiente en orden). */
+function releaseAhTurn(s: LiveCore, table: number) {
+  s.ahorcadito.turn = null;
+  s.ahorcadito.nextStarter = tableAfter(table);
   stop(s);
 }
 
@@ -553,7 +564,7 @@ function missAh(s: LiveCore, table: number, event: string) {
     return;
   }
   ah.lastEvent = event;
-  nextAhTurn(s, table);
+  releaseAhTurn(s, table);
 }
 
 function endAh(s: LiveCore, status: "ganada" | "perdida", winner: number | null, event: string) {
