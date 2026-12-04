@@ -111,11 +111,15 @@ export type LiveAction =
   | { type: "word-used"; mode: WordMode; id: string; used: boolean }
   | { type: "reset"; mode: WordMode }
   | { type: "undo" }
+  | { type: "reset-all" }
   | { type: "frente-sortear" }
   | { type: "frente-start"; index: number }
   | { type: "frente-turn"; side: "a" | "b" }
   | { type: "frente-word"; table?: number }
   | { type: "frente-win"; table: number }
+  | { type: "frente-cancel" }
+  | { type: "frente-unwin"; index: number }
+  | { type: "frente-slot"; index: number; side: "a" | "b"; table: number }
   | { type: "frente-final" }
   | { type: "frente-duelos" }
   | { type: "frente-place"; table: number }
@@ -129,6 +133,10 @@ export type LiveAction =
   | { type: "duelo-start"; index: number }
   | { type: "duelo-question" }
   | { type: "duelo-win"; table: number }
+  | { type: "duelo-cancel" }
+  | { type: "duelo-unwin"; index: number }
+  | { type: "duelo-slot"; index: number; side: "a" | "b"; table: number }
+  | { type: "duelo-resortear" }
   | { type: "duelo-score"; table: number; delta: number }
   | { type: "tingo-word" };
 

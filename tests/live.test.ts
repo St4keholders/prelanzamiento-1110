@@ -175,4 +175,53 @@ describe("general", () => {
     expect(normalizeLive({ screen: "duelo" }).duelo.wins["10"]).toBe(0);
     expect(ranking({ "3": 5, "7": 5, "1": 2 }).slice(0, 3).map((r) => r.table)).toEqual([3, 7, 1]);
   });
+
+  it("reiniciar todo deja en cero y se puede devolver", () => {
+    let d = run(withWords(), { type: "ah-start" }, { type: "ah-letter", letter: "I" });
+    d = run(d, { type: "reset-all" });
+    expect(d.words.ahorcadito).toEqual([]);
+    expect(d.ahorcadito.scores["1"]).toBe(0);
+    expect(d.undo).toHaveLength(1);
+    d = run(d, { type: "undo" });
+    expect(d.words.ahorcadito).toHaveLength(2);
+    expect(d.ahorcadito.scores["1"]).toBe(1);
+  });
+});
+
+describe("volver a escoger equipos", () => {
+  it("cambiar una mesa a mano la intercambia con su otro duelo", () => {
+    let d = run(withWords(), { type: "frente-sortear" });
+    const target = d.frente.duels[3].a;
+    const old = d.frente.duels[0].b;
+    d = run(d, { type: "frente-slot", index: 0, side: "b", table: target });
+    expect(d.frente.duels[0].b).toBe(target);
+    expect(d.frente.duels[3].a).toBe(old);
+    const all = d.frente.duels.flatMap((x) => [x.a, x.b]).sort((a, b) => a! - b!);
+    expect(all).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+
+  it("no deja cambiar un duelo empezado; cancelar y quitar ganador lo liberan", () => {
+    let d = run(withWords(), { type: "frente-sortear" }, { type: "frente-start", index: 0 });
+    expect(() => run(d, { type: "frente-slot", index: 0, side: "a", table: d.frente.duels[1].a })).toThrow(LiveError);
+    d = run(d, { type: "frente-cancel" });
+    expect(d.frente.current).toBeNull();
+    d = run(d, { type: "frente-start", index: 0 }, { type: "frente-win", table: d.frente.duels[0].a });
+    d = run(d, { type: "frente-unwin", index: 0 });
+    expect(d.frente.duels[0].winner).toBeNull();
+  });
+
+  it("duelo: quitar ganador descuenta y re-sortear la ronda no avanza de ronda", () => {
+    let d = run(withWords(), { type: "duelo-sortear" }, { type: "duelo-start", index: 0 });
+    const w = d.duelo.pairs[0].a;
+    d = run(d, { type: "duelo-win", table: w });
+    expect(d.duelo.wins[w]).toBe(1);
+    d = run(d, { type: "duelo-unwin", index: 0 });
+    expect(d.duelo.wins[w]).toBe(0);
+    d = run(d, { type: "duelo-start", index: 0 }, { type: "duelo-win", table: w }, { type: "duelo-resortear" });
+    expect(d.duelo.round).toBe(1);
+    expect(d.duelo.wins[w]).toBe(0);
+    expect(d.duelo.pairs.every((p) => p.winner === null)).toBe(true);
+    d = run(d, { type: "duelo-start", index: 1 }, { type: "duelo-cancel" });
+    expect(d.duelo.current).toBeNull();
+  });
 });
