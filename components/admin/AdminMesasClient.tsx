@@ -70,6 +70,7 @@ export function AdminMesasClient({ data }: { data: AdminMesas }) {
         <div className="flex flex-wrap gap-2">
           <a className={btn} href="/api/admin/export?type=mesas&format=xlsx">⬇ Mesas (.xlsx)</a>
           <a className={btn} href="/api/admin/export?type=ranking&format=xlsx">⬇ Ranking (.xlsx)</a>
+          <a className={btn} href="/admin/escarapelas">🖨 Escarapelas</a>
         </div>
       </div>
 
