@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 const NAV_ITEMS = [
+  { href: "/admin/evento", label: "Evento" },
   { href: "/admin", label: "Resumen" },
   { href: "/admin/mesas", label: "Mesas" },
   { href: "/admin/palabras", label: "Palabras" },
