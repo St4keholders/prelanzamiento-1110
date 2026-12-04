@@ -30,6 +30,7 @@ export const liveActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ah-letter"), letter: z.string().min(1).max(2) }),
   z.object({ type: z.literal("ah-guess"), correct: z.boolean() }),
   z.object({ type: z.literal("ah-pass") }),
+  z.object({ type: z.literal("ah-turn"), table }),
   z.object({ type: z.literal("ah-score"), table, delta: z.number().int().min(-20).max(20) }),
   z.object({ type: z.literal("duelo-sortear") }),
   z.object({ type: z.literal("duelo-start"), index: z.number().int().min(0).max(50) }),

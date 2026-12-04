@@ -47,50 +47,55 @@ function withWords(): LiveData {
 }
 
 describe("ahorcadito en vivo", () => {
-  it("suma +1 por letra, +5 al completar y rota turnos", () => {
+  it("el admin escoge la mesa; si acierta sigue la misma, si falla el turno queda libre", () => {
     let d = run(withWords(), { type: "ah-start" });
-    expect(d.ahorcadito.turn).toBe(1);
+    expect(d.ahorcadito.turn).toBeNull();
+    expect(() => run(d, { type: "ah-letter", letter: "I" })).toThrow(/Escoge/);
+    d = run(d, { type: "ah-turn", table: 4 });
     expect(d.timer.endsAt).toBeNull(); // el cronómetro no arranca solo
-    d = run(d, { type: "timer", seconds: 10 });
-    expect(d.timer.seconds).toBe(10);
-    d = run(d, { type: "ah-letter", letter: "i" });
-    expect(d.ahorcadito.scores["1"]).toBe(1);
-    expect(d.ahorcadito.turn).toBe(2);
+    d = run(d, { type: "timer", seconds: 10 }, { type: "ah-letter", letter: "i" });
+    expect(d.ahorcadito.scores["4"]).toBe(1);
+    expect(d.ahorcadito.turn).toBe(4); // acertó: sigue la misma mesa
+    expect(d.timer.endsAt).toBeNull();
     d = run(d, { type: "ah-letter", letter: "Z" });
     expect(d.ahorcadito.wrong).toBe(1);
-    expect(d.ahorcadito.turn).toBe(3);
-    expect(d.timer.endsAt).toBeNull(); // al pasar de mesa se detiene hasta que el admin lo inicie
-    d = run(d, { type: "ah-letter", letter: "V" }, { type: "ah-letter", letter: "A" });
+    expect(d.ahorcadito.turn).toBeNull(); // falló: el admin escoge quién sigue
+    expect(d.ahorcadito.nextStarter).toBe(5); // sugerida
+    d = run(d, { type: "ah-turn", table: 9 }, { type: "ah-letter", letter: "V" }, { type: "ah-letter", letter: "A" });
     expect(d.ahorcadito.status).toBe("ganada");
-    expect(d.ahorcadito.solvedBy).toBe(4);
-    expect(d.ahorcadito.scores["4"]).toBe(6);
-    expect(d.ahorcadito.nextStarter).toBe(5);
-    expect(d.timer.endsAt).toBeNull();
+    expect(d.ahorcadito.solvedBy).toBe(9);
+    expect(d.ahorcadito.scores["9"]).toBe(7);
+    expect(d.ahorcadito.turn).toBeNull();
   });
 
   it("arriesgar bien da +5; muñeco completo cierra la palabra", () => {
-    let d = run(withWords(), { type: "ah-start" }, { type: "ah-guess", correct: true });
+    let d = run(withWords(), { type: "ah-start" }, { type: "ah-turn", table: 1 }, { type: "ah-guess", correct: true });
     expect(d.ahorcadito.scores["1"]).toBe(5);
-    expect(d.ahorcadito.nextStarter).toBe(2);
     d = run(d, { type: "ah-start" });
     expect(d.words.ahorcadito[d.ahorcadito.current!].text).toBe("RUT");
-    expect(d.ahorcadito.turn).toBe(2);
-    for (let i = 0; i < AH_MAX_WRONG; i++) d = run(d, { type: "ah-guess", correct: false });
+    for (let i = 0; i < AH_MAX_WRONG; i++) d = run(d, { type: "ah-turn", table: (i % 10) + 1 }, { type: "ah-guess", correct: false });
     expect(d.ahorcadito.status).toBe("perdida");
     const view = screenView({ ...d, screen: "ahorcadito" });
     if (view.mode !== "ahorcadito") throw new Error();
     expect(view.mask?.flat().map((c) => c.char).join("")).toBe("RUT");
   });
 
-  it("tras la mesa 10 sigue la 1, y no deja empezar otra palabra a mitad", () => {
-    let d = run(withWords(), { type: "ah-start" });
-    for (let i = 0; i < 5; i++) d = run(d, { type: "ah-pass" }, { type: "ah-pass" });
-    expect(d.ahorcadito.turn).toBe(1);
+  it("se acabó el tiempo suelta el turno sin contar fallo, y no deja empezar otra palabra a mitad", () => {
+    const d = run(withWords(), { type: "ah-start" }, { type: "ah-turn", table: 10 }, { type: "ah-pass" });
+    expect(d.ahorcadito.turn).toBeNull();
+    expect(d.ahorcadito.wrong).toBe(0);
+    expect(d.ahorcadito.nextStarter).toBe(1);
     expect(() => run(d, { type: "ah-start" })).toThrow(LiveError);
   });
 
   it("la pantalla no muestra letras sin adivinar", () => {
-    const d = run(withWords(), { type: "screen", mode: "ahorcadito" }, { type: "ah-start" }, { type: "ah-letter", letter: "A" });
+    const d = run(
+      withWords(),
+      { type: "screen", mode: "ahorcadito" },
+      { type: "ah-start" },
+      { type: "ah-turn", table: 1 },
+      { type: "ah-letter", letter: "A" },
+    );
     const view = screenView(d);
     expect(JSON.stringify(view)).not.toContain("IVA");
     if (view.mode !== "ahorcadito") throw new Error();
@@ -161,7 +166,7 @@ describe("duelo 1vs1", () => {
 
 describe("general", () => {
   it("deshacer vuelve al estado anterior", () => {
-    let d = run(withWords(), { type: "ah-start" }, { type: "ah-letter", letter: "I" });
+    let d = run(withWords(), { type: "ah-start" }, { type: "ah-turn", table: 1 }, { type: "ah-letter", letter: "I" });
     d = run(d, { type: "undo" });
     expect(d.ahorcadito.guessed).toEqual([]);
     expect(d.ahorcadito.scores["1"]).toBe(0);
@@ -191,7 +196,7 @@ describe("general", () => {
   });
 
   it("reiniciar todo deja en cero y se puede devolver", () => {
-    let d = run(withWords(), { type: "ah-start" }, { type: "ah-letter", letter: "I" });
+    let d = run(withWords(), { type: "ah-start" }, { type: "ah-turn", table: 1 }, { type: "ah-letter", letter: "I" });
     d = run(d, { type: "reset-all" });
     expect(d.words.ahorcadito).toEqual([]);
     expect(d.ahorcadito.scores["1"]).toBe(0);
