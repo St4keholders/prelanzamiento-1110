@@ -145,10 +145,13 @@ export function applyLive(data: LiveData, action: LiveAction, ctx: LiveCtx): Liv
     return { ...structuredClone(prev), undo: data.undo.slice(0, -1) };
   }
   if (action.type === "reset-all") {
-    // Todo en cero, pero se guarda el estado anterior para poder devolverlo con Deshacer.
+    // Resultados en cero y pantalla en espera; las listas se conservan, todas sin usar.
+    // Se guarda el estado anterior para poder devolverlo con Deshacer.
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { undo, ...fresh } = initialLive();
-    return { ...fresh, undo: [snapshot(data)] };
+    const words = structuredClone(data.words);
+    for (const list of Object.values(words)) for (const w of list) w.used = false;
+    return { ...fresh, words, undo: [snapshot(data)] };
   }
   const before = snapshot(data);
   const next = snapshot(data);

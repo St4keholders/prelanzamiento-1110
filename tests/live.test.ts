@@ -198,11 +198,13 @@ describe("general", () => {
   it("reiniciar todo deja en cero y se puede devolver", () => {
     let d = run(withWords(), { type: "ah-start" }, { type: "ah-turn", table: 1 }, { type: "ah-letter", letter: "I" });
     d = run(d, { type: "reset-all" });
-    expect(d.words.ahorcadito).toEqual([]);
+    expect(d.words.ahorcadito).toHaveLength(2); // las listas se conservan
+    expect(d.words.ahorcadito.every((w) => !w.used)).toBe(true);
+    expect(d.ahorcadito.current).toBeNull();
     expect(d.ahorcadito.scores["1"]).toBe(0);
     expect(d.undo).toHaveLength(1);
     d = run(d, { type: "undo" });
-    expect(d.words.ahorcadito).toHaveLength(2);
+    expect(d.words.ahorcadito[0].used).toBe(true);
     expect(d.ahorcadito.scores["1"]).toBe(1);
   });
 });
