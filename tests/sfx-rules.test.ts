@@ -17,6 +17,7 @@ const ah = (o: Partial<Extract<ScreenView, { mode: "ahorcadito" }>> = {}): Scree
   solvedBy: null,
   scores: {},
   lastEvent: null,
+  tables: [1, 2, 3],
   ...o,
 });
 
@@ -34,7 +35,7 @@ describe("efectos del evento", () => {
     expect(sfxFor(ah(), ah())).toBeNull();
   });
   it("duelo: el duelo de oro suena distinto", () => {
-    const base = { mode: "duelo" as const, round: 5, totalRounds: 5, pairs: [], question: "¿?", wins: { "1": 0 } };
+    const base = { mode: "duelo" as const, round: 5, totalRounds: 5, pairs: [], question: "¿?", wins: { "1": 0 }, tables: [1, 2] };
     const gold = { ...base, current: { index: 4, a: 1, b: 2, isGold: true } };
     expect(sfxFor(gold, { ...base, current: null, question: null, wins: { "1": 1 } })).toBe("gold");
   });

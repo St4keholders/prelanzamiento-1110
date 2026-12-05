@@ -262,3 +262,40 @@ describe("volver a escoger equipos", () => {
     expect(d.duelo.current).toBeNull();
   });
 });
+
+describe("mesas que juegan y revelar palabra", () => {
+  it("sin las mesas 3 y 5: 4 duelos, turnos y marcador solo con las que juegan", () => {
+    let d = run(withWords(), { type: "tables", tables: [1, 2, 4, 6, 7, 8, 9, 10] });
+    d = run(d, { type: "frente-sortear" });
+    expect(d.frente.duels).toHaveLength(4);
+    expect(d.frente.duels.flatMap((x) => [x.a, x.b])).not.toContain(3);
+    d = run(d, { type: "duelo-sortear" });
+    expect(d.duelo.pairs.flatMap((x) => [x.a, x.b]).sort((a, b) => a! - b!)).toEqual([1, 2, 4, 6, 7, 8, 9, 10]);
+    expect(() => run(d, { type: "frente-slot", index: 0, side: "a", table: 5 })).toThrow(/no está jugando/);
+    d = run(d, { type: "ah-start" });
+    expect(() => run(d, { type: "ah-turn", table: 3 })).toThrow(/no está jugando/);
+    d = run(d, { type: "ah-turn", table: 2 }, { type: "ah-pass" });
+    expect(d.ahorcadito.nextStarter).toBe(4); // salta la 3
+    const view = screenView({ ...d, screen: "ahorcadito" });
+    if (view.mode !== "ahorcadito") throw new Error();
+    expect(view.tables).toEqual([1, 2, 4, 6, 7, 8, 9, 10]);
+    d = run(d, { type: "reset-all" });
+    expect(d.tables).toEqual([1, 2, 4, 6, 7, 8, 9, 10]); // reiniciar no las devuelve
+  });
+
+  it("muestra la palabra de un duelo solo cuando el admin lo pide", () => {
+    let d = run(withWords(), { type: "screen", mode: "frente" }, { type: "frente-sortear" }, { type: "frente-start", index: 0 });
+    expect(() => run(d, { type: "frente-reveal", index: 0 })).toThrow(/ganador/);
+    d = run(d, { type: "frente-win", table: d.frente.duels[0].a });
+    let view = screenView(d);
+    expect(JSON.stringify(view)).not.toContain("PALABRA");
+    d = run(d, { type: "frente-reveal", index: 0 });
+    view = screenView(d);
+    if (view.mode !== "frente") throw new Error();
+    expect(view.revealed?.word).toMatch(/^PALABRA/);
+    d = run(d, { type: "frente-start", index: 1 });
+    view = screenView(d);
+    if (view.mode !== "frente") throw new Error();
+    expect(view.revealed).toBeNull(); // al empezar el siguiente duelo se oculta
+  });
+});

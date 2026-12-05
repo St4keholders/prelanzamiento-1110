@@ -25,6 +25,8 @@ export function sfxFor(prev: ScreenView | null, next: ScreenView): Sfx | null {
 
   if (prev.mode === "frente" && next.mode === "frente") {
     if (next.places.length > prev.places.length) return "gold";
+    if (next.revealed && next.revealed.word !== prev.revealed?.word) return "correct";
+    if (next.finalWords && !prev.finalWords) return "correct";
     if (next.phase !== prev.phase && next.phase === "final") return "whoosh";
     const winners = (v: typeof next) => v.duels.filter((d) => d.winner !== null && d.b !== null).length;
     if (winners(next) > winners(prev)) return "win";

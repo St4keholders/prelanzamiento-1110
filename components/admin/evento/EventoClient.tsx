@@ -183,6 +183,30 @@ export function EventoClient({ initial, initialError }: { initial: LiveData | nu
             </button>
           ))}
         </div>
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
+          <span className="mr-1 text-xs font-bold uppercase tracking-wider text-muted">Mesas que juegan:</span>
+          {TABLES.map((t) => {
+            const on = data.tables.includes(t.number);
+            return (
+              <button
+                key={t.number}
+                disabled={busy}
+                onClick={() =>
+                  act(
+                    { type: "tables", tables: on ? data.tables.filter((n) => n !== t.number) : [...data.tables, t.number] },
+                    on ? `¿Sacar la mesa ${t.number} (${t.name}) de los juegos de esta noche?` : undefined,
+                  )
+                }
+                title={t.name}
+                className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                  on ? "bg-primary text-white" : "border border-dashed border-line bg-white text-muted line-through"
+                }`}
+              >
+                {t.number}
+              </button>
+            );
+          })}
+        </div>
         {msg && (
           <p
             role={msg.ok ? "status" : "alert"}
@@ -281,7 +305,17 @@ function TableName({ table }: { table: number | null }) {
 }
 
 /** Cambia a mano la mesa de un lado del duelo (si ya estaba en otro duelo, se intercambian). */
-function SlotPicker({ value, disabled, onPick }: { value: number | null; disabled: boolean; onPick: (table: number) => void }) {
+function SlotPicker({
+  value,
+  disabled,
+  onPick,
+  tables,
+}: {
+  value: number | null;
+  disabled: boolean;
+  onPick: (table: number) => void;
+  tables: number[];
+}) {
   return (
     <span className="inline-flex items-center gap-1.5">
       {value !== null && <TableFlag table={value} size={26} />}
@@ -293,7 +327,7 @@ function SlotPicker({ value, disabled, onPick }: { value: number | null; disable
         aria-label="Cambiar mesa"
       >
         {value === null && <option value="">Pasa directo</option>}
-        {TABLES.map((t) => (
+        {TABLES.filter((t) => tables.includes(t.number) || t.number === value).map((t) => (
           <option key={t.number} value={t.number}>
             Mesa {t.number} · {t.name}
           </option>
@@ -321,6 +355,13 @@ function FrentePanel({ data, act, busy }: PanelProps) {
           <div className="flex flex-wrap gap-2">
             <button className={cta} disabled={busy} onClick={() => act({ type: "timer", seconds: FRENTE_FINAL_SECONDS })}>
               ▶ Iniciar 5 min
+            </button>
+            <button
+              className={f.finalRevealed ? cta : primary}
+              disabled={busy}
+              onClick={() => act({ type: "frente-reveal-final", show: !f.finalRevealed })}
+            >
+              {f.finalRevealed ? "🙈 Ocultar palabras" : "👁 Mostrar palabras en pantalla"}
             </button>
             <button className={btn} disabled={busy} onClick={() => act({ type: "frente-duelos" })}>
               ← Volver a los duelos
@@ -462,9 +503,9 @@ function FrentePanel({ data, act, busy }: PanelProps) {
               <span className="flex flex-1 flex-wrap items-center gap-2 text-sm">
                 {d.winner === null && f.current !== i ? (
                   <>
-                    <SlotPicker value={d.a} disabled={busy} onPick={(table) => act({ type: "frente-slot", index: i, side: "a", table })} />
+                    <SlotPicker tables={data.tables} value={d.a} disabled={busy} onPick={(table) => act({ type: "frente-slot", index: i, side: "a", table })} />
                     <b className="text-cta">vs</b>
-                    <SlotPicker value={d.b} disabled={busy} onPick={(table) => act({ type: "frente-slot", index: i, side: "b", table })} />
+                    <SlotPicker tables={data.tables} value={d.b} disabled={busy} onPick={(table) => act({ type: "frente-slot", index: i, side: "b", table })} />
                   </>
                 ) : (
                   <>
@@ -475,6 +516,16 @@ function FrentePanel({ data, act, busy }: PanelProps) {
               {d.winner !== null ? (
                 <span className="flex items-center gap-2">
                   <span className="rounded-xl bg-sage px-3 py-1.5 text-xs font-bold text-primary">Ganó Mesa {d.winner}</span>
+                  {d.b !== null && d.wordId && (
+                    <button
+                      className={f.revealed === i ? cta : primary}
+                      disabled={busy || f.current !== null}
+                      onClick={() => act({ type: "frente-reveal", index: f.revealed === i ? null : i })}
+                      title={wordText(words, d.wordId)}
+                    >
+                      {f.revealed === i ? "🙈 Ocultar palabra" : "👁 Mostrar palabra en pantalla"}
+                    </button>
+                  )}
                   {d.b !== null && (
                     <button className={btn} disabled={busy} onClick={() => act({ type: "frente-unwin", index: i })}>
                       Quitar ganador
@@ -551,7 +602,7 @@ function AhorcaditoPanel({ data, act, busy }: PanelProps) {
                     {ah.turn === null ? "¿Qué mesa sigue? Tócala" : "Mesa con el turno (tócala otra para cambiar)"}
                   </p>
                   <div className="grid grid-cols-5 gap-1.5">
-                    {TABLES.map((t) => {
+                    {TABLES.filter((t) => data.tables.includes(t.number)).map((t) => {
                       const active = ah.turn === t.number;
                       const suggested = ah.turn === null && ah.nextStarter === t.number && ah.played.length > 0;
                       return (
@@ -635,6 +686,7 @@ function AhorcaditoPanel({ data, act, busy }: PanelProps) {
       </div>
 
       <ScoreTable
+        tables={data.tables}
         title="Puntos por mesa"
         scores={ah.scores}
         busy={busy}
@@ -750,9 +802,9 @@ function DueloPanel({ data, act, busy }: PanelProps) {
               <span className="flex flex-1 flex-wrap items-center gap-2 text-sm">
                 {p.winner === null && d.current !== i ? (
                   <>
-                    <SlotPicker value={p.a} disabled={busy} onPick={(table) => act({ type: "duelo-slot", index: i, side: "a", table })} />
+                    <SlotPicker tables={data.tables} value={p.a} disabled={busy} onPick={(table) => act({ type: "duelo-slot", index: i, side: "a", table })} />
                     <b className="text-cta">vs</b>
-                    <SlotPicker value={p.b} disabled={busy} onPick={(table) => act({ type: "duelo-slot", index: i, side: "b", table })} />
+                    <SlotPicker tables={data.tables} value={p.b} disabled={busy} onPick={(table) => act({ type: "duelo-slot", index: i, side: "b", table })} />
                   </>
                 ) : (
                   <>
@@ -780,6 +832,7 @@ function DueloPanel({ data, act, busy }: PanelProps) {
       </div>
 
       <ScoreTable
+        tables={data.tables}
         title="Duelos ganados"
         scores={d.wins}
         busy={busy}
@@ -816,16 +869,18 @@ function TingoPanel({ data, act, busy }: PanelProps) {
 
 function ScoreTable({
   title,
+  tables,
   scores,
   busy,
   onAdjust,
 }: {
   title: string;
+  tables: number[];
   scores: Record<string, number>;
   busy: boolean;
   onAdjust: (table: number, delta: number) => void;
 }) {
-  const rows = ranking(scores);
+  const rows = ranking(scores, tables);
   return (
     <div className={`${card} space-y-2`}>
       <h2 className="font-display text-lg font-extrabold text-primary-dark">{title}</h2>
