@@ -17,7 +17,7 @@ import { PromoKontalid } from "@/components/live/PromoKontalid";
 import { PromoVideo } from "@/components/live/PromoVideo";
 import { playSfx, unlockSfx } from "@/components/live/sfx-player";
 import { sfxFor, sfxForClock } from "@/lib/live/sfx-rules";
-import { SPONSORS, type SponsorPromo } from "@/lib/live/sponsors";
+import { SPONSORS, VENUE, type Sponsor, type SponsorPromo } from "@/lib/live/sponsors";
 import { MODE_LABELS, WORD_MODES, type ScreenPayload, type ScreenView, type WordMode } from "@/lib/live/types";
 import { tableInfo } from "@/lib/teams-catalog";
 import type { Mask } from "@/lib/word";
@@ -118,6 +118,27 @@ export function Screen() {
               posterWidth={promo.posterWidth}
               posterHeight={promo.posterHeight}
             />
+          ) : promo.kind === "gallery" ? (
+            <div className="flex h-full w-full items-center justify-center gap-[1.5vw] bg-[#111111] px-[2vw]">
+              {promo.images.map((img) => (
+                <Image
+                  key={img.src}
+                  src={img.src}
+                  alt="Promoción del patrocinador"
+                  width={img.width}
+                  height={img.height}
+                  unoptimized
+                  priority
+                  className="h-auto max-h-[88vh] w-auto min-w-0 rounded-[1vw] object-contain shadow-2xl"
+                  style={{ maxWidth: `${Math.round((img.width / img.height) * 88 * 0.5625)}vw` }}
+                />
+              ))}
+              <div className="flex shrink-0 flex-col items-center gap-[1.5vh] rounded-[1.4vw] bg-white p-[1.2vw]">
+                <Image src={promo.qr} alt="Código QR de Instagram" width={660} height={660} unoptimized className="h-[30vh] w-[30vh]" />
+                <p className="font-display text-[1.5vw] font-extrabold text-[#111]">{promo.qrLabel}</p>
+                <p className="text-[1vw] font-bold uppercase tracking-wider text-[#555]">Síguenos en Instagram</p>
+              </div>
+            </div>
           ) : (
             <PromoKontalid code={promo.code} />
           )}
@@ -228,25 +249,40 @@ function GameFrame({ mode, children }: { mode: WordMode; children: React.ReactNo
   );
 }
 
-function SponsorWide({ mode }: { mode: WordMode }) {
+function SponsorWide({ mode, sponsor }: { mode?: WordMode; sponsor?: Sponsor }) {
   return (
-    <ClickableSponsor mode={mode} className="h-full">
-      <SponsorLogo mode={mode} className="h-full rounded-[1.6vw] border-[0.3vh] border-line p-[1vw] shadow-soft" />
+    <ClickableSponsor mode={mode} sponsor={sponsor} className="h-full min-w-0 max-w-[17vw]">
+      <SponsorLogo
+        mode={mode}
+        sponsor={sponsor}
+        className="h-full max-w-full rounded-[1.6vw] border-[0.3vh] border-line p-[0.8vw] shadow-soft"
+      />
     </ClickableSponsor>
   );
 }
 
 /** Si el patrocinador tiene promoción, su logo se vuelve un botón que la abre. */
-function ClickableSponsor({ mode, className, children }: { mode: WordMode; className: string; children: React.ReactNode }) {
+function ClickableSponsor({
+  mode,
+  sponsor,
+  className,
+  children,
+}: {
+  mode?: WordMode;
+  sponsor?: Sponsor;
+  className: string;
+  children: React.ReactNode;
+}) {
   const open = useContext(PromoContext);
-  const promo = SPONSORS[mode].promo;
+  const sp = sponsor ?? SPONSORS[mode ?? "frente"];
+  const promo = sp.promo;
   if (!promo) return <div className={className}>{children}</div>;
   return (
     <button
       type="button"
       onClick={() => open(promo)}
       className={`${className} cursor-pointer transition hover:scale-[1.02]`}
-      aria-label={`Ver promoción de ${SPONSORS[mode].name}`}
+      aria-label={`Ver promoción de ${sp.name}`}
     >
       {children}
     </button>
@@ -267,10 +303,11 @@ function Waiting() {
       </div>
       <div className="flex flex-col items-center gap-[1.5vh]">
         <p className="font-display text-[1.2vw] font-bold uppercase tracking-[0.2em] text-muted">Patrocinadores</p>
-        <div className="flex h-[16vh] items-stretch gap-[2vw]">
+        <div className="flex h-[16vh] max-w-[92vw] items-stretch justify-center gap-[1.2vw]">
           {WORD_MODES.map((m) => (
             <SponsorWide key={m} mode={m} />
           ))}
+          <SponsorWide sponsor={VENUE} />
         </div>
       </div>
     </div>

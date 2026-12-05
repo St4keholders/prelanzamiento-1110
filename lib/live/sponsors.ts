@@ -6,7 +6,9 @@ export type SponsorPromo =
   /** Video a pantalla completa y, al terminar, el afiche con el QR. */
   | { kind: "video"; video: string; poster: string; posterWidth: number; posterHeight: number }
   /** code: cupón de descuento; null = aún no llega (la lámina deja el espacio). */
-  | { kind: "kontalid"; code: string | null };
+  | { kind: "kontalid"; code: string | null }
+  /** Varias imágenes lado a lado y un QR. */
+  | { kind: "gallery"; images: { src: string; width: number; height: number }[]; qr: string; qrLabel: string };
 
 export interface Sponsor {
   name: string;
@@ -59,5 +61,24 @@ export const SPONSORS: Record<WordMode, Sponsor> = {
     height: 649,
     background: "#FFFFFF",
     promo: { kind: "kontalid", code: "11Diez20" },
+  },
+};
+
+/** El local que nos recibe: solo aparece en la pantalla de espera. */
+export const VENUE: Sponsor = {
+  name: "Dogstar",
+  logo: "/sponsors/dogstar.jpg",
+  width: 1280,
+  height: 1091,
+  background: "#000000",
+  promo: {
+    kind: "gallery",
+    images: [
+      { src: "/sponsors/dogstar-hotdogs.jpg", width: 750, height: 1334 },
+      { src: "/sponsors/dogstar-cocteles.jpg", width: 750, height: 1334 },
+      { src: "/sponsors/dogstar-retronimo.jpg", width: 659, height: 817 },
+    ],
+    qr: "/sponsors/dogstar-qr.png",
+    qrLabel: "@dogstarmed",
   },
 };

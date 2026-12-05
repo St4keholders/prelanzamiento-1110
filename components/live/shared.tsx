@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Flag } from "@/components/teams/Art";
-import { SPONSORS } from "@/lib/live/sponsors";
+import { SPONSORS, type Sponsor } from "@/lib/live/sponsors";
 import type { LiveTimer, WordMode } from "@/lib/live/types";
 import { colorHex, tableInfo } from "@/lib/teams-catalog";
 
@@ -42,8 +42,16 @@ export function tableColor(table: number): string {
 }
 
 /** Logo del patrocinador sin alterarlo: solo se escala dentro de su caja. */
-export function SponsorLogo({ mode, className = "" }: { mode: WordMode; className?: string }) {
-  const s = SPONSORS[mode];
+export function SponsorLogo({
+  mode,
+  sponsor,
+  className = "",
+}: {
+  mode?: WordMode;
+  sponsor?: Sponsor;
+  className?: string;
+}) {
+  const s = sponsor ?? SPONSORS[mode ?? "frente"];
   return (
     <div
       className={`flex items-center justify-center overflow-hidden ${className}`}
