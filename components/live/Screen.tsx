@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Hangman } from "@/components/live/Hangman";
 import {
   SponsorLogo,
@@ -12,11 +12,15 @@ import {
   useCountdown,
 } from "@/components/live/shared";
 import { ranking } from "@/lib/live/engine";
+import { SPONSORS } from "@/lib/live/sponsors";
 import { MODE_LABELS, WORD_MODES, type ScreenPayload, type ScreenView, type WordMode } from "@/lib/live/types";
 import { tableInfo } from "@/lib/teams-catalog";
 import type { Mask } from "@/lib/word";
 
 const POLL_MS = 1000;
+
+/** Abre a pantalla completa la promoción de un patrocinador (al tocar su logo). */
+const PromoContext = createContext<(src: string) => void>(() => {});
 const PLACE_LABEL = ["1.º", "2.º", "3.º", "4.º", "5.º"];
 const PLACE_BG = ["#2B5932", "#C82A4B", "#1E5FA8", "#8A8A8A", "#8A8A8A"];
 
@@ -26,7 +30,17 @@ export function Screen() {
   const [offset, setOffset] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
   const [isFull, setIsFull] = useState(false);
+  const [promo, setPromo] = useState<string | null>(null);
   const busy = useRef(false);
+
+  useEffect(() => {
+    if (!promo) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPromo(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [promo]);
 
   const poll = useCallback(async () => {
     if (busy.current) return;
@@ -65,7 +79,19 @@ export function Screen() {
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-[#FDF5EE] text-ink select-none">
-      {payload ? <View view={payload.view} timer={payload} offset={offset} /> : <Waiting />}
+      <PromoContext.Provider value={setPromo}>
+        {payload ? <View view={payload.view} timer={payload} offset={offset} /> : <Waiting />}
+      </PromoContext.Provider>
+      {promo && (
+        <button
+          type="button"
+          onClick={() => setPromo(null)}
+          className="absolute inset-0 z-20 flex cursor-pointer items-center justify-center bg-black"
+          aria-label="Cerrar promoción"
+        >
+          <Image src={promo} alt="Promoción del patrocinador" fill unoptimized priority className="object-contain" />
+        </button>
+      )}
       {problem && (
         <p className="absolute bottom-[1.5vh] left-1/2 -translate-x-1/2 rounded-full bg-danger/90 px-[1.5vw] py-[0.6vh] text-[1vw] font-bold text-white">
           {problem}
@@ -137,11 +163,13 @@ function GameFrame({ mode, children }: { mode: WordMode; children: React.ReactNo
             <br />
             por
           </p>
-          <SponsorLogo
-            mode={mode}
-            className="h-[20vh] rounded-[1.4vw] border-[0.3vh] border-line px-[0.8vw] py-[0.6vh] shadow-soft"
-            key={mode}
-          />
+          <ClickableSponsor mode={mode} className="h-[20vh]">
+            <SponsorLogo
+              mode={mode}
+              className="h-full rounded-[1.4vw] border-[0.3vh] border-line px-[0.8vw] py-[0.6vh] shadow-soft"
+              key={mode}
+            />
+          </ClickableSponsor>
         </div>
       </header>
       <main className="min-h-0 flex-1 px-[3vw] py-[3vh]">{children}</main>
@@ -150,7 +178,28 @@ function GameFrame({ mode, children }: { mode: WordMode; children: React.ReactNo
 }
 
 function SponsorWide({ mode }: { mode: WordMode }) {
-  return <SponsorLogo mode={mode} className="h-full rounded-[1.6vw] border-[0.3vh] border-line p-[1vw] shadow-soft" />;
+  return (
+    <ClickableSponsor mode={mode} className="h-full">
+      <SponsorLogo mode={mode} className="h-full rounded-[1.6vw] border-[0.3vh] border-line p-[1vw] shadow-soft" />
+    </ClickableSponsor>
+  );
+}
+
+/** Si el patrocinador tiene promoción, su logo se vuelve un botón que la abre. */
+function ClickableSponsor({ mode, className, children }: { mode: WordMode; className: string; children: React.ReactNode }) {
+  const open = useContext(PromoContext);
+  const promo = SPONSORS[mode].promo;
+  if (!promo) return <div className={className}>{children}</div>;
+  return (
+    <button
+      type="button"
+      onClick={() => open(promo)}
+      className={`${className} cursor-pointer transition hover:scale-[1.02]`}
+      aria-label={`Ver promoción de ${SPONSORS[mode].name}`}
+    >
+      {children}
+    </button>
+  );
 }
 
 // ---------------------------------------------------------------------------
