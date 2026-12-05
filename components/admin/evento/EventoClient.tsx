@@ -568,6 +568,8 @@ function AhorcaditoPanel({ data, act, busy }: PanelProps) {
   const { correct, wrong } = word ? classifyGuesses(word.text, ah.guessed) : { correct: [], wrong: [] };
   const mask = word ? buildMask(word.text, ah.guessed) : null;
   const remaining = words.filter((w) => !w.used).length;
+  const [pick, setPick] = useState<string>("");
+  const pickIndex = pick === "" ? -1 : words.findIndex((w) => w.id === pick);
 
   return (
     <>
@@ -576,9 +578,33 @@ function AhorcaditoPanel({ data, act, busy }: PanelProps) {
           <h2 className="font-display text-lg font-extrabold text-primary-dark">
             {word ? `Palabra ${ah.played.length} de ${words.length}` : "Ahorcadito en vivo"}
           </h2>
-          <button className={cta} disabled={busy || playing || remaining === 0} onClick={() => act({ type: "ah-start" })}>
-            {word ? "Siguiente palabra →" : "▶ Empezar primera palabra"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={pick}
+              onChange={(e) => setPick(e.target.value)}
+              disabled={busy || playing}
+              className="max-w-[260px] rounded-xl border border-line bg-white px-3 py-2 text-sm font-bold text-ink"
+              aria-label="Escoger la palabra que sigue"
+            >
+              <option value="">La siguiente de la lista</option>
+              {words.map((w, i) => (
+                <option key={w.id} value={w.id}>
+                  {i + 1}. {w.text}
+                  {w.used ? " (ya jugada)" : ""}
+                </option>
+              ))}
+            </select>
+            <button
+              className={cta}
+              disabled={busy || playing || (pickIndex < 0 && remaining === 0)}
+              onClick={async () => {
+                const ok = await act(pickIndex >= 0 ? { type: "ah-start", index: pickIndex } : { type: "ah-start" });
+                if (ok) setPick("");
+              }}
+            >
+              {word ? "Jugar palabra →" : "▶ Empezar"}
+            </button>
+          </div>
         </div>
 
         {word ? (
