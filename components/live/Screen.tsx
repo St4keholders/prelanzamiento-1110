@@ -13,6 +13,7 @@ import {
 } from "@/components/live/shared";
 import { ranking } from "@/lib/live/engine";
 import { PromoDR210 } from "@/components/live/PromoDR210";
+import { PromoKontalid } from "@/components/live/PromoKontalid";
 import { SPONSORS, type SponsorPromo } from "@/lib/live/sponsors";
 import { MODE_LABELS, WORD_MODES, type ScreenPayload, type ScreenView, type WordMode } from "@/lib/live/types";
 import { tableInfo } from "@/lib/teams-catalog";
@@ -92,8 +93,10 @@ export function Screen() {
         >
           {promo.kind === "image" ? (
             <Image src={promo.src} alt="Promoción del patrocinador" fill unoptimized priority className="object-contain" />
-          ) : (
+          ) : promo.kind === "dr210" ? (
             <PromoDR210 />
+          ) : (
+            <PromoKontalid code={promo.code} />
           )}
         </button>
       )}
