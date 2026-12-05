@@ -1,6 +1,10 @@
 import type { WordMode } from "@/lib/live/types";
 
-export type SponsorPromo = { kind: "image"; src: string } | { kind: "dr210" };
+export type SponsorPromo =
+  | { kind: "image"; src: string }
+  | { kind: "dr210" }
+  /** code: cupón de descuento; null = aún no llega (la lámina deja el espacio). */
+  | { kind: "kontalid"; code: string | null };
 
 export interface Sponsor {
   name: string;
@@ -33,5 +37,12 @@ export const SPONSORS: Record<WordMode, Sponsor> = {
     background: "#FFFFFF",
     promo: { kind: "image", src: "/sponsors/promo-nueva-legislacion.jpg" },
   },
-  tingo: { name: "Kontalid", logo: "/sponsors/kontalid.png", width: 1046, height: 649, background: "#FFFFFF" },
+  tingo: {
+    name: "Kontalid",
+    logo: "/sponsors/kontalid.png",
+    width: 1046,
+    height: 649,
+    background: "#FFFFFF",
+    promo: { kind: "kontalid", code: null },
+  },
 };
