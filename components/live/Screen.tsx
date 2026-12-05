@@ -15,6 +15,8 @@ import { ranking } from "@/lib/live/engine";
 import { PromoDR210 } from "@/components/live/PromoDR210";
 import { PromoKontalid } from "@/components/live/PromoKontalid";
 import { PromoVideo } from "@/components/live/PromoVideo";
+import { playSfx, unlockSfx } from "@/components/live/sfx-player";
+import { sfxFor, sfxForClock } from "@/lib/live/sfx-rules";
 import { SPONSORS, type SponsorPromo } from "@/lib/live/sponsors";
 import { MODE_LABELS, WORD_MODES, type ScreenPayload, type ScreenView, type WordMode } from "@/lib/live/types";
 import { tableInfo } from "@/lib/teams-catalog";
@@ -34,7 +36,17 @@ export function Screen() {
   const [problem, setProblem] = useState<string | null>(null);
   const [isFull, setIsFull] = useState(false);
   const [promo, setPromo] = useState<SponsorPromo | null>(null);
+  const [sound, setSound] = useState(false);
+  const soundRef = useRef(false);
+  const lastView = useRef<ScreenView | null>(null);
   const busy = useRef(false);
+
+  const enableSound = useCallback(async (on: boolean) => {
+    const ok = on ? await unlockSfx() : true;
+    soundRef.current = on && ok;
+    setSound(on && ok);
+    if (on && ok) playSfx("pop", 0.6);
+  }, []);
 
   useEffect(() => {
     if (!promo) return;
@@ -57,6 +69,9 @@ export function Screen() {
         return;
       }
       const p = json as ScreenPayload;
+      const fx = sfxFor(lastView.current, p.view);
+      lastView.current = p.view;
+      if (fx && soundRef.current) playSfx(fx);
       // Corrige el reloj del proyector con el del servidor (mitad del viaje de ida y vuelta).
       setOffset(p.serverNow - (sentAt + Date.now()) / 2);
       setPayload(p);
@@ -83,7 +98,7 @@ export function Screen() {
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-[#FDF5EE] text-ink select-none">
       <PromoContext.Provider value={setPromo}>
-        {payload ? <View view={payload.view} timer={payload} offset={offset} /> : <Waiting />}
+        {payload ? <View view={payload.view} timer={payload} offset={offset} sound={sound} /> : <Waiting />}
       </PromoContext.Provider>
       {promo && (
         <div
@@ -113,10 +128,24 @@ export function Screen() {
           {problem}
         </p>
       )}
+      <button
+        type="button"
+        onClick={() => enableSound(!sound)}
+        className={`absolute bottom-[1.5vh] left-[1.5vw] z-10 rounded-full px-4 py-2 text-xs font-bold transition ${
+          sound
+            ? "border border-line bg-white/80 text-ink opacity-40 hover:opacity-100"
+            : "animate-pulse bg-cta text-white shadow-lg"
+        }`}
+      >
+        {sound ? "🔊 Sonido activo" : "🔇 Toca para activar el sonido"}
+      </button>
       {!isFull && (
         <button
           type="button"
-          onClick={() => document.documentElement.requestFullscreen?.().catch(() => {})}
+          onClick={() => {
+            if (!soundRef.current) void enableSound(true);
+            document.documentElement.requestFullscreen?.().catch(() => {});
+          }}
           className="absolute bottom-[1.5vh] right-[1.5vw] rounded-full border border-line bg-white/90 px-4 py-2 text-xs font-bold text-ink opacity-60 hover:opacity-100"
         >
           ⛶ Pantalla completa
@@ -126,8 +155,14 @@ export function Screen() {
   );
 }
 
-function View({ view, timer, offset }: { view: ScreenView; timer: ScreenPayload; offset: number }) {
+function View({ view, timer, offset, sound }: { view: ScreenView; timer: ScreenPayload; offset: number; sound: boolean }) {
   const seconds = useCountdown(timer.timer, offset);
+  const lastSeconds = useRef<number | null>(null);
+  useEffect(() => {
+    const fx = sfxForClock(lastSeconds.current, seconds);
+    lastSeconds.current = seconds;
+    if (fx && sound) playSfx(fx, fx === "tick" ? 0.7 : 0.9);
+  }, [seconds, sound]);
   switch (view.mode) {
     case "espera":
       return <Waiting />;
