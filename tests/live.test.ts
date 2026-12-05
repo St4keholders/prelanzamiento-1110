@@ -135,6 +135,22 @@ describe("juego de la frente", () => {
     expect(d.frente.duels[0].cluesA).toBe(2);
   });
 
+  it("las palabras de la frente salen al azar, sin repetir", () => {
+    const items = Array.from({ length: 12 }, (_, i) => ({ text: `P${i}`, extra: "" }));
+    const firsts = new Set<string>();
+    for (let seed = 1; seed <= 6; seed++) {
+      let x = seed * 7919;
+      const random = () => ((x = (x * 9301 + 49297) % 233280) / 233280);
+      let d = applyLive(initialLive(), { type: "words", mode: "frente", items }, { now: 0, random });
+      d = applyLive(d, { type: "frente-sortear" }, { now: 0, random });
+      d = applyLive(d, { type: "frente-start", index: 0 }, { now: 0, random });
+      firsts.add(d.words.frente.find((w) => w.id === d.frente.duels[0].wordId)!.text);
+      d = applyLive(d, { type: "frente-word" }, { now: 0, random });
+      expect(d.words.frente.filter((w) => w.used)).toHaveLength(2);
+    }
+    expect(firsts.size).toBeGreaterThan(1);
+  });
+
   it("cambiar palabra reinicia las pistas del duelo", () => {
     let d = run(withWords(), { type: "frente-sortear" }, { type: "frente-start", index: 0 });
     const first = d.frente.duels[0].wordId;

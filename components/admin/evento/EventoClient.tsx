@@ -854,7 +854,7 @@ function ScoreTable({
 const LIST_HELP: Record<WordMode, { title: string; help: string; placeholder: string }> = {
   frente: {
     title: "Palabras de la frente",
-    help: "Una por línea. Se usan en orden: 1 por duelo, 5 distintas para la final y las de repuesto si se cambia alguna.",
+    help: "Una por línea. Se sortean al azar entre las que no se han usado: 1 por duelo, 5 distintas para la final y otra cada vez que tocas Cambiar palabra.",
     placeholder: "BALANCE\nFACTURA\nRETENCIÓN",
   },
   ahorcadito: {
