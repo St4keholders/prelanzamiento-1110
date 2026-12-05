@@ -157,7 +157,7 @@ export function EventoClient({ initial, initialError }: { initial: LiveData | nu
               onClick={() =>
                 act(
                   { type: "reset-all" },
-                  "¿Reiniciar TODO el evento? Se borran las listas, duelos y puntajes de los 4 juegos y la pantalla vuelve a espera. Si te equivocas, lo devuelves con Deshacer.",
+                  "¿Reiniciar TODO el evento? Se borran duelos, rondas y puntajes de los 4 juegos y la pantalla vuelve a espera. Las listas de palabras se conservan, todas sin usar. Si te equivocas, lo devuelves con Deshacer.",
                 )
               }
             >
