@@ -3,6 +3,8 @@ import type { WordMode } from "@/lib/live/types";
 export type SponsorPromo =
   | { kind: "image"; src: string }
   | { kind: "dr210" }
+  /** Video a pantalla completa y, al terminar, el afiche con el QR. */
+  | { kind: "video"; video: string; poster: string; posterWidth: number; posterHeight: number }
   /** code: cupón de descuento; null = aún no llega (la lámina deja el espacio). */
   | { kind: "kontalid"; code: string | null };
 
@@ -28,7 +30,20 @@ export const SPONSORS: Record<WordMode, Sponsor> = {
     background: "#FFFFFF",
     promo: { kind: "dr210" },
   },
-  ahorcadito: { name: "Alegra", logo: "/sponsors/alegra.png", width: 348, height: 99, background: "#FFFFFF" },
+  ahorcadito: {
+    name: "Alegra",
+    logo: "/sponsors/alegra.png",
+    width: 348,
+    height: 99,
+    background: "#FFFFFF",
+    promo: {
+      kind: "video",
+      video: "/sponsors/alegra-video.mp4",
+      poster: "/sponsors/alegra-afiche.png",
+      posterWidth: 1080,
+      posterHeight: 1350,
+    },
+  },
   duelo: {
     name: "Editorial Nueva Legislación",
     logo: "/sponsors/nueva-legislacion.png",

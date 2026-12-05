@@ -14,6 +14,7 @@ import {
 import { ranking } from "@/lib/live/engine";
 import { PromoDR210 } from "@/components/live/PromoDR210";
 import { PromoKontalid } from "@/components/live/PromoKontalid";
+import { PromoVideo } from "@/components/live/PromoVideo";
 import { SPONSORS, type SponsorPromo } from "@/lib/live/sponsors";
 import { MODE_LABELS, WORD_MODES, type ScreenPayload, type ScreenView, type WordMode } from "@/lib/live/types";
 import { tableInfo } from "@/lib/teams-catalog";
@@ -85,20 +86,27 @@ export function Screen() {
         {payload ? <View view={payload.view} timer={payload} offset={offset} /> : <Waiting />}
       </PromoContext.Provider>
       {promo && (
-        <button
-          type="button"
+        <div
+          role="dialog"
+          aria-label="Promoción del patrocinador (clic o Esc para cerrar)"
           onClick={() => setPromo(null)}
           className="absolute inset-0 z-20 flex cursor-pointer items-center justify-center bg-black"
-          aria-label="Cerrar promoción"
         >
           {promo.kind === "image" ? (
             <Image src={promo.src} alt="Promoción del patrocinador" fill unoptimized priority className="object-contain" />
           ) : promo.kind === "dr210" ? (
             <PromoDR210 />
+          ) : promo.kind === "video" ? (
+            <PromoVideo
+              video={promo.video}
+              poster={promo.poster}
+              posterWidth={promo.posterWidth}
+              posterHeight={promo.posterHeight}
+            />
           ) : (
             <PromoKontalid code={promo.code} />
           )}
-        </button>
+        </div>
       )}
       {problem && (
         <p className="absolute bottom-[1.5vh] left-1/2 -translate-x-1/2 rounded-full bg-danger/90 px-[1.5vw] py-[0.6vh] text-[1vw] font-bold text-white">
