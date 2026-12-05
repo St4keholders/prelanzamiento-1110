@@ -121,6 +121,15 @@ function takeWord(words: WordItem[], label: string): WordItem {
   return w;
 }
 
+/** Sortea una palabra sin usar y la marca como usada (Juego de la frente). */
+function drawWord(words: WordItem[], label: string, random: () => number): WordItem {
+  const free = words.filter((x) => !x.used);
+  if (free.length === 0) throw new LiveError(`No quedan ${label} sin usar. Carga más en la lista.`);
+  const w = free[Math.floor(random() * free.length)];
+  w.used = true;
+  return w;
+}
+
 function stop(core: LiveCore) {
   core.timer = { endsAt: null, seconds: 0 };
 }
@@ -235,7 +244,7 @@ function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" | "reset
       if (duel.winner !== null) throw new LiveError("Ese duelo ya tiene ganador.");
       s.frente.phase = "duelos";
       s.frente.current = action.index;
-      if (!duel.wordId) duel.wordId = takeWord(s.words.frente, "palabras de la frente").id;
+      if (!duel.wordId) duel.wordId = drawWord(s.words.frente, "palabras de la frente", ctx.random).id;
       duel.turn = null;
       stop(s);
       return;
@@ -262,11 +271,11 @@ function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" | "reset
       if (s.frente.phase === "final") {
         const entry = s.frente.final.entries.find((e) => e.table === action.table);
         if (!entry) throw new LiveError("Esa mesa no está en la final.");
-        entry.wordId = takeWord(s.words.frente, "palabras de la frente").id;
+        entry.wordId = drawWord(s.words.frente, "palabras de la frente", ctx.random).id;
         return;
       }
       const duel = currentFrente(s);
-      duel.wordId = takeWord(s.words.frente, "palabras de la frente").id;
+      duel.wordId = drawWord(s.words.frente, "palabras de la frente", ctx.random).id;
       duel.turn = null;
       duel.cluesA = 0;
       duel.cluesB = 0;
@@ -311,7 +320,7 @@ function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" | "reset
       s.frente.phase = "final";
       s.frente.current = null;
       s.frente.final = {
-        entries: tables.map((table) => ({ table, wordId: takeWord(s.words.frente, "palabras").id })),
+        entries: tables.map((table) => ({ table, wordId: drawWord(s.words.frente, "palabras", ctx.random).id })),
         places: [],
       };
       stop(s);
