@@ -12,7 +12,8 @@ import {
   useCountdown,
 } from "@/components/live/shared";
 import { ranking } from "@/lib/live/engine";
-import { SPONSORS } from "@/lib/live/sponsors";
+import { PromoDR210 } from "@/components/live/PromoDR210";
+import { SPONSORS, type SponsorPromo } from "@/lib/live/sponsors";
 import { MODE_LABELS, WORD_MODES, type ScreenPayload, type ScreenView, type WordMode } from "@/lib/live/types";
 import { tableInfo } from "@/lib/teams-catalog";
 import type { Mask } from "@/lib/word";
@@ -20,7 +21,7 @@ import type { Mask } from "@/lib/word";
 const POLL_MS = 1000;
 
 /** Abre a pantalla completa la promoción de un patrocinador (al tocar su logo). */
-const PromoContext = createContext<(src: string) => void>(() => {});
+const PromoContext = createContext<(promo: SponsorPromo) => void>(() => {});
 const PLACE_LABEL = ["1.º", "2.º", "3.º", "4.º", "5.º"];
 const PLACE_BG = ["#2B5932", "#C82A4B", "#1E5FA8", "#8A8A8A", "#8A8A8A"];
 
@@ -30,7 +31,7 @@ export function Screen() {
   const [offset, setOffset] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
   const [isFull, setIsFull] = useState(false);
-  const [promo, setPromo] = useState<string | null>(null);
+  const [promo, setPromo] = useState<SponsorPromo | null>(null);
   const busy = useRef(false);
 
   useEffect(() => {
@@ -89,7 +90,11 @@ export function Screen() {
           className="absolute inset-0 z-20 flex cursor-pointer items-center justify-center bg-black"
           aria-label="Cerrar promoción"
         >
-          <Image src={promo} alt="Promoción del patrocinador" fill unoptimized priority className="object-contain" />
+          {promo.kind === "image" ? (
+            <Image src={promo.src} alt="Promoción del patrocinador" fill unoptimized priority className="object-contain" />
+          ) : (
+            <PromoDR210 />
+          )}
         </button>
       )}
       {problem && (
