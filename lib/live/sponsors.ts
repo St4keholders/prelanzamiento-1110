@@ -58,6 +58,6 @@ export const SPONSORS: Record<WordMode, Sponsor> = {
     width: 1046,
     height: 649,
     background: "#FFFFFF",
-    promo: { kind: "kontalid", code: null },
+    promo: { kind: "kontalid", code: "11Diez20" },
   },
 };
