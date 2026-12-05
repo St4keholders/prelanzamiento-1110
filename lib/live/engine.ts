@@ -61,6 +61,7 @@ export function initialDuelo(): DueloState {
 export function initialLive(): LiveData {
   return {
     screen: "espera",
+    tables: [...TABLE_NUMBERS],
     timer: { endsAt: null, seconds: 0 },
     words: { frente: [], ahorcadito: [], duelo: [], tingo: [] },
     frente: initialFrente(),
@@ -84,13 +85,18 @@ export function normalizeLive(raw: unknown): LiveData {
     ahorcadito: { ...base.ahorcadito, ...(r.ahorcadito ?? {}), scores: { ...emptyScores(), ...(r.ahorcadito?.scores ?? {}) } },
     duelo: { ...base.duelo, ...(r.duelo ?? {}), wins: { ...emptyScores(), ...(r.duelo?.wins ?? {}) } },
     tingo: { ...base.tingo, ...(r.tingo ?? {}) },
+    tables:
+      Array.isArray(r.tables) && r.tables.length >= 2
+        ? r.tables.filter((n) => TABLE_NUMBERS.includes(n)).sort((a, b) => a - b)
+        : base.tables,
     undo: Array.isArray(r.undo) ? r.undo : [],
   };
 }
 
-export function tableAfter(table: number): number {
-  const i = TABLE_NUMBERS.indexOf(table);
-  return TABLE_NUMBERS[(i + 1) % TABLE_NUMBERS.length];
+/** Mesa que sigue en orden entre las que juegan. */
+export function tableAfter(table: number, tables: number[] = TABLE_NUMBERS): number {
+  const next = tables.find((n) => n > table);
+  return next ?? tables[0];
 }
 
 function shuffle<T>(items: T[], random: () => number): T[] {
@@ -102,8 +108,8 @@ function shuffle<T>(items: T[], random: () => number): T[] {
   return out;
 }
 
-function pairUp(random: () => number): { a: number; b: number | null }[] {
-  const order = shuffle(TABLE_NUMBERS, random);
+function pairUp(random: () => number, tables: number[]): { a: number; b: number | null }[] {
+  const order = shuffle(tables, random);
   const pairs: { a: number; b: number | null }[] = [];
   for (let i = 0; i < order.length; i += 2) pairs.push({ a: order[i], b: order[i + 1] ?? null });
   return pairs;
@@ -160,7 +166,7 @@ export function applyLive(data: LiveData, action: LiveAction, ctx: LiveCtx): Liv
     const { undo, ...fresh } = initialLive();
     const words = structuredClone(data.words);
     for (const list of Object.values(words)) for (const w of list) w.used = false;
-    return { ...fresh, words, undo: [snapshot(data)] };
+    return { ...fresh, tables: [...data.tables], words, undo: [snapshot(data)] };
   }
   const before = snapshot(data);
   const next = snapshot(data);
@@ -222,11 +228,34 @@ function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" | "reset
     case "reset":
       resetMode(s, action.mode);
       return;
+    case "tables": {
+      const tables = [...new Set(action.tables)].sort((a, b) => a - b);
+      tables.forEach(checkTable);
+      if (tables.length < 2) throw new LiveError("Deben jugar al menos 2 mesas.");
+      s.tables = tables;
+      if (s.ahorcadito.turn !== null && !tables.includes(s.ahorcadito.turn)) s.ahorcadito.turn = null;
+      if (!tables.includes(s.ahorcadito.nextStarter)) s.ahorcadito.nextStarter = tables[0];
+      return;
+    }
+    case "frente-reveal": {
+      if (action.index === null) {
+        s.frente.revealed = null;
+        return;
+      }
+      const duel = s.frente.duels[action.index];
+      if (!duel || duel.winner === null || !duel.wordId) throw new LiveError("Ese duelo todavía no tiene ganador.");
+      s.frente.revealed = action.index;
+      return;
+    }
+    case "frente-reveal-final":
+      if (s.frente.phase !== "final") throw new LiveError("La final no ha empezado.");
+      s.frente.finalRevealed = action.show;
+      return;
 
     // ---------------------------------------------------------------- Frente
     case "frente-sortear": {
       s.frente = initialFrente();
-      s.frente.duels = pairUp(ctx.random).map(({ a, b }) => ({
+      s.frente.duels = pairUp(ctx.random, s.tables).map(({ a, b }) => ({
         a,
         b,
         wordId: null,
@@ -243,6 +272,7 @@ function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" | "reset
       if (!duel) throw new LiveError("Primero sortea los duelos.");
       if (duel.winner !== null) throw new LiveError("Ese duelo ya tiene ganador.");
       s.frente.phase = "duelos";
+      s.frente.revealed = null;
       s.frente.current = action.index;
       if (!duel.wordId) duel.wordId = drawWord(s.words.frente, "palabras de la frente", ctx.random).id;
       duel.turn = null;
@@ -307,7 +337,7 @@ function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" | "reset
       return;
     }
     case "frente-slot":
-      setSlot(s.frente.duels, action.index, action.side, action.table, s.frente.current);
+      setSlot(s.frente.duels, action.index, action.side, action.table, s.frente.current, s.tables);
       return;
     case "frente-final": {
       const pending = s.frente.duels.filter((d) => d.winner === null).length;
@@ -319,6 +349,8 @@ function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" | "reset
       }
       s.frente.phase = "final";
       s.frente.current = null;
+      s.frente.revealed = null;
+      s.frente.finalRevealed = false;
       s.frente.final = {
         entries: tables.map((table) => ({ table, wordId: drawWord(s.words.frente, "palabras", ctx.random).id })),
         places: [],
@@ -366,6 +398,7 @@ function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" | "reset
     case "ah-turn": {
       const ah = s.ahorcadito;
       checkTable(action.table);
+      if (!s.tables.includes(action.table)) throw new LiveError(`La mesa ${action.table} no está jugando esta noche.`);
       if (ah.status !== "jugando") throw new LiveError("Primero empieza una palabra.");
       ah.turn = action.table;
       stop(s); // El cronómetro lo inicia el admin cuando la mesa está lista.
@@ -423,7 +456,7 @@ function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" | "reset
         throw new LiveError("Termina el duelo en curso antes de sortear otra ronda.");
       }
       d.round += 1;
-      d.pairs = pairUp(ctx.random).map(({ a, b }) => ({ a, b, winner: null }));
+      d.pairs = pairUp(ctx.random, s.tables).map(({ a, b }) => ({ a, b, winner: null }));
       d.current = null;
       d.questionId = null;
       stop(s);
@@ -473,7 +506,7 @@ function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" | "reset
       return;
     }
     case "duelo-slot":
-      setSlot(s.duelo.pairs, action.index, action.side, action.table, s.duelo.current);
+      setSlot(s.duelo.pairs, action.index, action.side, action.table, s.duelo.current, s.tables);
       return;
     case "duelo-resortear": {
       const d = s.duelo;
@@ -485,7 +518,7 @@ function reduce(s: LiveCore, action: Exclude<LiveAction, { type: "undo" | "reset
           d.wins[k] = Math.max(0, (d.wins[k] ?? 0) - 1);
         }
       }
-      d.pairs = pairUp(ctx.random).map(({ a, b }) => ({ a, b, winner: null }));
+      d.pairs = pairUp(ctx.random, s.tables).map(({ a, b }) => ({ a, b, winner: null }));
       d.current = null;
       d.questionId = null;
       stop(s);
@@ -515,8 +548,10 @@ function setSlot(
   side: "a" | "b",
   table: number,
   current: number | null,
+  tables: number[],
 ) {
   checkTable(table);
+  if (!tables.includes(table)) throw new LiveError(`La mesa ${table} no está jugando esta noche.`);
   const pair = pairs[index];
   if (!pair) throw new LiveError("Ese duelo no existe.");
   const locked = (i: number) => pairs[i].winner !== null || i === current;
@@ -564,7 +599,7 @@ function playingAh(s: LiveCore) {
 /** Suelta el turno: el admin escoge qué mesa sigue (se sugiere la siguiente en orden). */
 function releaseAhTurn(s: LiveCore, table: number) {
   s.ahorcadito.turn = null;
-  s.ahorcadito.nextStarter = tableAfter(table);
+  s.ahorcadito.nextStarter = tableAfter(table, s.tables);
   stop(s);
 }
 
@@ -585,7 +620,7 @@ function endAh(s: LiveCore, status: "ganada" | "perdida", winner: number | null,
   ah.status = status;
   ah.solvedBy = winner;
   ah.lastEvent = event;
-  ah.nextStarter = tableAfter(last);
+  ah.nextStarter = tableAfter(last, s.tables);
   ah.turn = null;
   stop(s);
 }
@@ -613,6 +648,19 @@ export function screenView(s: LiveCore): ScreenView {
             : null,
         finalTables: f.final.entries.map((e) => e.table),
         places: [...f.final.places],
+        revealed: (() => {
+          const d = f.revealed === null || f.revealed === undefined ? undefined : f.duels[f.revealed];
+          const w = d?.wordId ? s.words.frente.find((x) => x.id === d.wordId) : undefined;
+          return d && w && d.winner !== null && f.phase === "duelos" && f.current === null
+            ? { a: d.a, b: d.b, winner: d.winner, word: w.text }
+            : null;
+        })(),
+        finalWords:
+          f.phase === "final" && f.finalRevealed
+            ? Object.fromEntries(
+                f.final.entries.map((e) => [String(e.table), s.words.frente.find((x) => x.id === e.wordId)?.text ?? ""]),
+              )
+            : null,
       };
     }
     case "ahorcadito": {
@@ -636,6 +684,7 @@ export function screenView(s: LiveCore): ScreenView {
         solvedBy: ah.solvedBy,
         scores: { ...ah.scores },
         lastEvent: ah.lastEvent,
+        tables: [...s.tables],
       };
     }
     case "duelo": {
@@ -653,6 +702,7 @@ export function screenView(s: LiveCore): ScreenView {
             : null,
         question: q?.text ?? null,
         wins: { ...d.wins },
+        tables: [...s.tables],
       };
     }
   }
@@ -667,8 +717,8 @@ export function isGoldDuel(d: DueloState, index: number): boolean {
 }
 
 /** Mesas ordenadas por puntaje (desc), con empate por número de mesa. */
-export function ranking(scores: Record<string, number>): { table: number; points: number }[] {
-  return TABLE_NUMBERS.map((table) => ({ table, points: scores[table] ?? 0 })).sort(
+export function ranking(scores: Record<string, number>, tables: number[] = TABLE_NUMBERS): { table: number; points: number }[] {
+  return tables.map((table) => ({ table, points: scores[table] ?? 0 })).sort(
     (x, y) => y.points - x.points || x.table - y.table,
   );
 }

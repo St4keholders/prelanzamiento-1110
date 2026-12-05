@@ -45,6 +45,10 @@ export interface FrenteDuel {
 
 export interface FrenteState {
   phase: "duelos" | "final";
+  /** Duelo terminado cuya palabra se está mostrando en pantalla. */
+  revealed?: number | null;
+  /** En la final: mostrar en pantalla la palabra de cada mesa. */
+  finalRevealed?: boolean;
   duels: FrenteDuel[];
   current: number | null;
   final: {
@@ -90,6 +94,8 @@ export interface TingoState {
 
 export interface LiveCore {
   screen: LiveMode;
+  /** Mesas que juegan esta noche (las demás no entran a sorteos, turnos ni marcadores). */
+  tables: number[];
   timer: LiveTimer;
   words: Record<WordMode, WordItem[]>;
   frente: FrenteState;
@@ -111,6 +117,9 @@ export type LiveAction =
   | { type: "word-used"; mode: WordMode; id: string; used: boolean }
   | { type: "reset"; mode: WordMode }
   | { type: "undo" }
+  | { type: "tables"; tables: number[] }
+  | { type: "frente-reveal"; index: number | null }
+  | { type: "frente-reveal-final"; show: boolean }
   | { type: "reset-all" }
   | { type: "frente-sortear" }
   | { type: "frente-start"; index: number }
@@ -153,6 +162,10 @@ export type ScreenView =
       current: { index: number; a: number; b: number | null; turn: "a" | "b" | null; cluesA: number; cluesB: number } | null;
       finalTables: number[];
       places: number[];
+      /** Palabra de un duelo ya terminado que el admin decidió mostrar. */
+      revealed: { a: number; b: number | null; winner: number | null; word: string } | null;
+      /** Palabras de la final por mesa, solo si el admin las mostró. */
+      finalWords: Record<string, string> | null;
     }
   | {
       mode: "ahorcadito";
@@ -169,6 +182,7 @@ export type ScreenView =
       solvedBy: number | null;
       scores: Record<string, number>;
       lastEvent: string | null;
+      tables: number[];
     }
   | {
       mode: "duelo";
@@ -178,6 +192,7 @@ export type ScreenView =
       current: { index: number; a: number; b: number | null; isGold: boolean } | null;
       question: string | null;
       wins: Record<string, number>;
+      tables: number[];
     };
 
 export interface ScreenPayload {

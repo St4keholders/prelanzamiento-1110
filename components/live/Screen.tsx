@@ -350,8 +350,18 @@ function TableCard({
   );
 }
 
-function Scoreboard({ scores, title, unit }: { scores: Record<string, number>; title: string; unit: string }) {
-  const rows = ranking(scores);
+function Scoreboard({
+  scores,
+  title,
+  unit,
+  tables,
+}: {
+  scores: Record<string, number>;
+  title: string;
+  unit: string;
+  tables: number[];
+}) {
+  const rows = ranking(scores, tables);
   return (
     <div className="flex h-full flex-col rounded-[1.6vw] border-[0.3vh] border-line bg-white p-[1.2vw] shadow-soft">
       <p className="mb-[1vh] font-display text-[1.3vw] font-extrabold uppercase tracking-wider text-primary">{title}</p>
@@ -389,6 +399,11 @@ function Frente({ view, seconds }: { view: Extract<ScreenView, { mode: "frente" 
             const place = view.places.indexOf(table);
             return (
               <TableCard key={table} table={table} size="md" active={place >= 0}>
+                {view.finalWords && (
+                  <span className="rounded-[0.8vw] bg-primary-dark px-[1vw] py-[0.6vh] font-display text-[1.5vw] font-extrabold leading-tight text-[#FFF4E0]">
+                    {view.finalWords[table]}
+                  </span>
+                )}
                 {place >= 0 && (
                   <span
                     className="rounded-full px-[1.2vw] py-[0.6vh] font-display text-[2.4vw] font-extrabold text-white"
@@ -400,6 +415,23 @@ function Frente({ view, seconds }: { view: Extract<ScreenView, { mode: "frente" 
               </TableCard>
             );
           })}
+        </div>
+      </div>
+    );
+  }
+
+  if (view.revealed && !view.current) {
+    const { a, b, winner, word } = view.revealed;
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-[3vh]">
+        <p className="font-display text-[2.2vw] font-extrabold uppercase tracking-[0.2em] text-muted">La palabra era</p>
+        <div className="rounded-[2vw] border-[0.6vh] border-primary bg-white px-[4vw] py-[4vh] shadow-soft">
+          <p className="text-center font-display text-[6.5vw] font-extrabold leading-none text-primary-dark">{word}</p>
+        </div>
+        <div className="flex items-center gap-[2vw]">
+          <MiniTable table={a} win={winner === a} lose={winner !== a} />
+          <span className="font-display text-[1.8vw] font-extrabold text-cta">vs</span>
+          {b !== null && <MiniTable table={b} win={winner === b} lose={winner !== b} />}
         </div>
       </div>
     );
@@ -535,7 +567,7 @@ function Ahorcadito({ view, seconds }: { view: Extract<ScreenView, { mode: "ahor
           )}
         </div>
       </div>
-      <Scoreboard scores={view.scores} title="Puntos por mesa" unit="pts" />
+      <Scoreboard scores={view.scores} title="Puntos por mesa" unit="pts" tables={view.tables} />
     </div>
   );
 }
@@ -622,7 +654,7 @@ function Duelo({ view, seconds }: { view: Extract<ScreenView, { mode: "duelo" }>
           </div>
         )}
       </div>
-      <Scoreboard scores={view.wins} title="Duelos ganados" unit="" />
+      <Scoreboard scores={view.wins} title="Duelos ganados" unit="" tables={view.tables} />
     </div>
   );
 }
